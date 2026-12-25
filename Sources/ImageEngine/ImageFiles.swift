@@ -46,6 +46,8 @@ public struct ImagePreview: @unchecked Sendable {
     public let thumbnail: CGImage
     /// Größe des aufrechten Originals.
     public let size: PixelSize
+    /// Aufnahmezeit aus EXIF, wie sie die Kamera anzeigte.
+    public let captureDate: Date?
 
     public static func load(from url: URL, maxPixels: Int) throws -> ImagePreview {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
@@ -61,6 +63,17 @@ public struct ImagePreview: @unchecked Sendable {
         // Ausrichtungen ab 5 stehen quer; aufrecht sind Breite und Höhe vertauscht.
         let isTurned = (properties[kCGImagePropertyOrientation] as? Int ?? 1) >= 5
         return ImagePreview(thumbnail: thumbnail, size: isTurned ? PixelSize(width: height, height: width)
-                                                                 : PixelSize(width: width, height: height))
+                                                                 : PixelSize(width: width, height: height),
+                            captureDate: captureDate(properties))
+    }
+
+    private static func captureDate(_ properties: [CFString: Any]) -> Date? {
+        guard let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any],
+              let text = exif[kCGImagePropertyExifDateTimeOriginal] as? String else { return nil }
+        // EXIF kennt hier keine Zeitzone. Als Ortszeit gelesen und wieder ausgegeben bleibt die Uhrzeit der Kamera.
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy:MM:dd HH:mm:ss"
+        return formatter.date(from: text)
     }
 }

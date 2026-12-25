@@ -7,14 +7,18 @@ let package = Package(
     products: [
         // Eigenes Produkt, damit andere -to-me-Apps die Bildlogik einbinden können.
         .library(name: "ImageEngine", targets: ["ImageEngine"]),
+        .library(name: "RenameEngine", targets: ["RenameEngine"]),
         .executable(name: "PicToMeApp", targets: ["PicToMeApp"]),
     ],
     targets: [
         // Die gesamte Bildlogik, testbar und ohne Oberfläche.
         .target(name: "ImageEngine"),
+        // Namensmuster, Konfliktprüfung, Umbenennen und Rückgängig, ebenfalls ohne Oberfläche.
+        .target(name: "RenameEngine"),
         // SwiftUI-App, bleibt dünn.
-        .executableTarget(name: "PicToMeApp", dependencies: ["ImageEngine"]),
+        .executableTarget(name: "PicToMeApp", dependencies: ["ImageEngine", "RenameEngine"]),
         .testTarget(name: "ImageEngineTests", dependencies: ["ImageEngine"]),
-        .testTarget(name: "PicToMeAppTests", dependencies: ["PicToMeApp", "ImageEngine"]),
+        .testTarget(name: "RenameEngineTests", dependencies: ["RenameEngine"]),
+        .testTarget(name: "PicToMeAppTests", dependencies: ["PicToMeApp", "ImageEngine", "RenameEngine"]),
     ]
 )

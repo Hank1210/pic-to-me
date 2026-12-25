@@ -61,8 +61,8 @@ struct EmptyState: View {
                     .font(.system(size: 48, weight: .light))
                 Text(loc("Bild hierher ziehen oder ⌘V", "Drop an image here or press ⌘V"))
                     .font(.title2)
-                Text(loc("Mehrere Bilder oder ein Ordner werden zusammen skaliert. Klicken zum Auswählen.",
-                         "Multiple images or a folder are resized together. Click to choose."))
+                Text(loc("Mehrere Bilder oder ein Ordner werden zusammen skaliert oder umbenannt. Klicken zum Auswählen.",
+                         "Multiple images or a folder are resized or renamed together. Click to choose."))
                     .font(.callout)
             }
             .foregroundStyle(isDropTarget ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))

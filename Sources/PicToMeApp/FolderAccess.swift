@@ -25,14 +25,22 @@ final class FolderAccess {
 
     /// Führt `body` mit Schreibzugriff auf `folder` aus. `false`, wenn die Freigabe fehlt.
     func perform(in folder: URL, _ body: () throws -> Void) rethrows -> Bool {
-        if FileManager.default.isWritableFile(atPath: folder.path) {
-            try body()
-            return true
-        }
-        guard let root = rememberedRoot(for: folder), root.startAccessingSecurityScopedResource() else { return false }
-        defer { root.stopAccessingSecurityScopedResource() }
+        guard let end = begin(folder) else { return false }
+        defer { end() }
         try body()
         return true
+    }
+
+    /// Öffnet den Schreibzugriff, bis die zurückgegebene Funktion gerufen wird. `nil`, wenn die Freigabe fehlt.
+    func begin(_ folder: URL) -> (() -> Void)? {
+        if FileManager.default.isWritableFile(atPath: folder.path) { return {} }
+        guard let root = rememberedRoot(for: folder), root.startAccessingSecurityScopedResource() else { return nil }
+        return { root.stopAccessingSecurityScopedResource() }
+    }
+
+    /// Merkt sich einen Ordner, der gerade zugänglich ist, etwa weil er ins Fenster gezogen wurde.
+    func keepAccess(to folder: URL) {
+        if rememberedRoot(for: folder) == nil { remember(folder) }
     }
 
     /// `true`, wenn `root` der Ordner selbst oder ein übergeordneter ist; dessen Freigabe gilt auch darunter.

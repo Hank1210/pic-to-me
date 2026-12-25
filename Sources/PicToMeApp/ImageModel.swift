@@ -23,6 +23,8 @@ final class ImageModel {
     let settings: ExportSettings
     @ObservationIgnored let saver: FileSaver
     @ObservationIgnored let worker = ExportWorker()
+    let renameSettings: RenameSettings
+    let renameHistory: RenameHistory
 
     /// Zuschnitt-Rahmen in Pixeln von `image`, noch nicht übernommen.
     private(set) var cropFrame = CGRect.zero
@@ -58,9 +60,12 @@ final class ImageModel {
         static let presets = "customPresets"
     }
 
-    init(defaults: UserDefaults = .standard, askForFolder: @escaping FolderAccess.Ask = FolderAccess.askWithPanel) {
+    init(defaults: UserDefaults = .standard, historyFile: URL = RenameHistory.defaultFile,
+         askForFolder: @escaping FolderAccess.Ask = FolderAccess.askWithPanel) {
         self.defaults = defaults
         settings = ExportSettings(defaults: defaults)
+        renameSettings = RenameSettings(defaults: defaults)
+        renameHistory = RenameHistory(file: historyFile)
         saver = FileSaver(settings: settings, folders: FolderAccess(defaults: defaults, ask: askForFolder))
         if let data = defaults.data(forKey: Key.presets) {
             customPresets = (try? JSONDecoder().decode([SizePreset].self, from: data)) ?? []
@@ -327,11 +332,16 @@ final class ImageModel {
     // MARK: Laden
 
     func showOpenPanel() {
+        let panel = openPanel()
+        if panel.runModal() == .OK { Task { await open(panel.urls) } }
+    }
+
+    private func openPanel() -> NSOpenPanel {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = LoadedImage.readableTypes
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = true
-        if panel.runModal() == .OK { Task { await open(panel.urls) } }
+        return panel
     }
 
     /// Dateien und Ordner aus Finder, Dock, Ablage oder Drag & Drop. Ein Bild wird geöffnet, mehrere kommen in den
@@ -339,6 +349,11 @@ final class ImageModel {
     func open(_ urls: [URL]) async {
         guard let first = urls.first else { return }
         if batch == nil, urls.count == 1, !ImageFiles.isFolder(first) { return await open(first) }
+        await openBatch(urls)
+    }
+
+    /// Nimmt die Dateien in den Batch-Modus auf, auch eine einzelne.
+    func openBatch(_ urls: [URL], mode: BatchMode? = nil) async {
         guard batch?.isRunning != true else {
             message = loc("Bitte warte, bis die laufenden Bilder fertig sind.",
                           "Please wait until the current images are finished.")
@@ -355,14 +370,36 @@ final class ImageModel {
                           "This does not contain an image Pic to me can open.")
         } else if let batch {
             batch.add(selection, roots: urls)
+            if let mode { batch.use(mode) }
         } else {
-            let new = BatchModel(saver: saver)
+            let new = BatchModel(saver: saver, rename: renameSettings, history: renameHistory)
             new.add(selection, roots: urls)
+            if let mode { new.use(mode) }
             batch = new
         }
     }
 
+    /// ⇧⌘R: Umbenennen mit der offenen Liste, dem offenen Bild oder neu gewählten Dateien.
+    func startRenaming() async {
+        if let batch { return batch.use(.rename) }
+        if let sourceURL { return await openBatch([sourceURL], mode: .rename) }
+        let panel = openPanel()
+        if panel.runModal() == .OK { await openBatch(panel.urls, mode: .rename) }
+    }
+
+    /// Nimmt die letzte Umbenennung zurück, auch wenn ihre Liste nicht mehr offen ist.
+    func undoLastRename() async {
+        if let batch { return await batch.undoRename() }
+        guard let record = renameHistory.last else { return }
+        let error = await saver.undo(record, history: renameHistory)
+        // Das geöffnete Bild kann eine der Dateien sein.
+        if error == nil, let move = record.moves.first(where: { $0.to.path == sourceURL?.path }) { sourceURL = move.from }
+        message = error ?? loc("Die Dateien haben wieder ihre alten Namen.", "The files have their old names again.")
+    }
+
     func closeBatch() {
+        // Das Einzelbild im Hintergrund kann inzwischen anders heißen.
+        if let sourceURL, let item = batch?.items.first(where: { $0.originalURL == sourceURL }) { self.sourceURL = item.url }
         batch?.close()
         batch = nil
     }

@@ -34,11 +34,27 @@ private struct FileCommands: View {
                 if let batch = model.batch { batch.start() } else { Task { await model.saveCopy() } }
             }
             .keyboardShortcut("s")
+            // Umbenennen ändert die Originale und hat deshalb ein eigenes Kürzel (⌘Enter).
+            .disabled(model.batch?.mode == .rename)
             Button(loc("Speichern unter …", "Save As…")) { Task { await model.saveAs() } }
                 .keyboardShortcut("s", modifiers: [.command, .shift])
                 .disabled(model.batch != nil)
         }
         .disabled((model.image == nil && model.batch == nil) || model.isSaving)
+        Divider()
+        Button(loc("Umbenennen …", "Rename…")) { Task { await model.startRenaming() } }
+            .keyboardShortcut("r", modifiers: [.command, .shift])
+        Button(undoTitle) { Task { await model.undoLastRename() } }
+            .disabled(model.renameHistory.last == nil || model.batch?.isRunning == true)
+    }
+}
+
+private extension FileCommands {
+    var undoTitle: String {
+        guard let count = model.renameHistory.last?.moves.count else {
+            return loc("Letzte Umbenennung zurücknehmen", "Undo Last Renaming")
+        }
+        return loc("Letzte Umbenennung zurücknehmen (\(imageCount(count)))", "Undo Last Renaming (\(imageCount(count)))")
     }
 }
 
@@ -77,9 +93,21 @@ private struct UndoCommands: View {
     let model: ImageModel
 
     var body: some View {
-        Button(loc("Widerrufen", "Undo")) { model.undo() }.keyboardShortcut("z").disabled(!model.canUndo || model.batch != nil)
+        Button(loc("Widerrufen", "Undo")) { undo() }
+            .keyboardShortcut("z")
+            .disabled(model.batch.map { !$0.canUndoRename && $0.mode == .resize } ?? !model.canUndo)
         Button(loc("Wiederholen", "Redo")) { model.redo() }
             .keyboardShortcut("z", modifiers: [.command, .shift]).disabled(!model.canRedo || model.batch != nil)
+    }
+
+    private func undo() {
+        guard let batch = model.batch else { return model.undo() }
+        // Im Batch-Modus gilt ⌘Z zuerst der Eingabe im Textfeld, dann der letzten Umbenennung.
+        if let text = NSApp.keyWindow?.firstResponder as? NSText, let manager = text.undoManager, manager.canUndo {
+            manager.undo()
+        } else if batch.canUndoRename {
+            Task { await batch.undoRename() }
+        }
     }
 }
 
