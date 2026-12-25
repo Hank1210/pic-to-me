@@ -1,7 +1,8 @@
 # Pic to me
 
 A native macOS app for quickly cropping and resizing images. Everything happens on your Mac: no account, no network
-access, and your original images are never changed.
+access, and the content of your original images is never changed. Batch renaming can
+rename the files themselves, and undo that.
 
 Sister app of [Scan to me](https://github.com/Hank1210/scan-to-me) and [PDF to me](https://github.com/Hank1210/pdf-to-me).
 
