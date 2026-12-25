@@ -1,0 +1,21 @@
+# Build-Ergebnisse
+.build/
+build
+build.noindex/
+*.zip
+*.sha256
+
+# Swift Package Manager / Xcode
+.swiftpm/
+DerivedData/
+
+# Editoren
+.vscode/
+
+# macOS
+.DS_Store
+
+# Interne Arbeitsunterlagen und Arbeitsanweisungen für Claude Code (lokal)
+CLAUDE.md
+ARCHITECTURE.md
+pic-to-me-spezifikation.md
