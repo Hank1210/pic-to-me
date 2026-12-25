@@ -23,7 +23,12 @@ public enum ImageProcessor {
 
     /// Dreht um 90°.
     public static func rotate(_ image: CGImage, _ rotation: Rotation) throws -> CGImage {
-        try oriented(image, rotation == .right ? .right : .left)
+        try rotate(image, quarterTurns: rotation == .right ? 1 : 3)
+    }
+
+    /// Dreht im Uhrzeigersinn um `quarterTurns` × 90°.
+    static func rotate(_ image: CGImage, quarterTurns: Int) throws -> CGImage {
+        try oriented(image, [.up, .right, .down, .left][quarterTurns % 4])
     }
 
     /// Skaliert mit Lanczos auf genau `target`; weicht das Verhältnis ab, wird verzerrt.

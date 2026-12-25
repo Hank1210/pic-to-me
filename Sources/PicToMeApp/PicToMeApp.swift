@@ -14,8 +14,32 @@ struct PicToMeApp: App {
                 Button(loc("Öffnen …", "Open…")) { delegate.model.showOpenPanel() }
                     .keyboardShortcut("o")
             }
+            CommandGroup(replacing: .undoRedo) { UndoCommands(model: delegate.model) }
             CommandGroup(replacing: .pasteboard) { PasteboardCommands(model: delegate.model) }
+            CommandMenu(loc("Bild", "Image")) { ImageCommands(model: delegate.model) }
         }
+    }
+}
+
+private struct ImageCommands: View {
+    let model: ImageModel
+
+    var body: some View {
+        Group {
+            Button(loc("Nach links drehen", "Rotate Left")) { model.rotate(.left) }.keyboardShortcut("l")
+            Button(loc("Nach rechts drehen", "Rotate Right")) { model.rotate(.right) }.keyboardShortcut("r")
+        }
+        .disabled(model.image == nil)
+    }
+}
+
+private struct UndoCommands: View {
+    let model: ImageModel
+
+    var body: some View {
+        Button(loc("Widerrufen", "Undo")) { model.undo() }.keyboardShortcut("z").disabled(!model.canUndo)
+        Button(loc("Wiederholen", "Redo")) { model.redo() }
+            .keyboardShortcut("z", modifiers: [.command, .shift]).disabled(!model.canRedo)
     }
 }
 

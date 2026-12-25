@@ -7,15 +7,19 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            if let loaded = model.loaded {
-                ImageCanvas(image: loaded.image)
+            if let image = model.image {
+                VStack(spacing: 0) {
+                    CropBar(model: model)
+                    Divider()
+                    CropCanvas(model: model, image: image)
+                }
             } else {
                 EmptyState(isDropTarget: isDropTarget) { model.showOpenPanel() }
             }
             if model.isLoading { ProgressView() }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .frame(minWidth: 640, minHeight: 440)
+        .frame(minWidth: 780, minHeight: 480)
         .overlay {
             if isDropTarget, model.loaded != nil {
                 Rectangle().strokeBorder(Color.accentColor, lineWidth: 4)
@@ -29,21 +33,6 @@ struct ContentView: View {
                                                         set: { if !$0 { model.message = nil } })) {
             Button("OK") {}
         }
-    }
-}
-
-/// Zeigt das Bild vollständig an, höchstens in Originalgröße.
-struct ImageCanvas: View {
-    let image: CGImage
-    @Environment(\.displayScale) private var displayScale
-
-    var body: some View {
-        Image(decorative: image, scale: displayScale)
-            .resizable()
-            .interpolation(.high)
-            .aspectRatio(contentMode: .fit)
-            .frame(maxWidth: CGFloat(image.width) / displayScale, maxHeight: CGFloat(image.height) / displayScale)
-            .padding(24)
     }
 }
 
