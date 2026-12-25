@@ -15,5 +15,6 @@ let package = Package(
         // SwiftUI-App, bleibt dünn.
         .executableTarget(name: "PicToMeApp", dependencies: ["ImageEngine"]),
         .testTarget(name: "ImageEngineTests", dependencies: ["ImageEngine"]),
+        .testTarget(name: "PicToMeAppTests", dependencies: ["PicToMeApp", "ImageEngine"]),
     ]
 )

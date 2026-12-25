@@ -26,5 +26,27 @@
 	<true/>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Image</string>
+			<!-- Viewer: Die App schreibt nie in die geöffnete Datei; gespeichert wird immer als Kopie. -->
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<!-- Alternate: erscheint unter „Öffnen mit“, wird aber nicht ungefragt Standard-App. -->
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.jpeg</string>
+				<string>public.png</string>
+				<string>public.heic</string>
+				<string>org.webmproject.webp</string>
+				<string>public.tiff</string>
+				<string>com.compuserve.gif</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

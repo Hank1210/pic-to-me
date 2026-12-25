@@ -5,7 +5,8 @@ access, and your original images are never changed.
 
 Sister app of [Scan to me](https://github.com/Hank1210/scan-to-me) and [PDF to me](https://github.com/Hank1210/pdf-to-me).
 
-> **Status:** in early development. The image engine is in place; the app itself cannot open images yet.
+> **Status:** in early development. The app opens and shows images; cropping, resizing
+> and saving are not built yet.
 
 ## Building
 
