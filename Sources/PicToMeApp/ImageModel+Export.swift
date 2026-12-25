@@ -48,13 +48,9 @@ extension ImageModel {
     /// ⌘S: Kopie neben dem Original oder im festen Ordner.
     func saveCopy() async {
         await saving {
-            guard let folder = self.destinationFolder(), let data = try await self.encode(self.settings.options)
+            guard let folder = self.saver.destinationFolder(for: self.sourceURL), let data = try await self.encode(self.settings.options)
             else { return nil }
-            let name = self.suggestedFileName(self.settings.options.format)
-            var saved: URL?
-            let allowed = try self.folders.perform(in: folder) { saved = try Self.writeCopy(data, name: name, to: folder) }
-            if !allowed { throw SaveError.noAccess(folder) }
-            return saved
+            return try self.saver.writeCopy(data, name: self.suggestedFileName(self.settings.options.format), to: folder)
         }
     }
 
@@ -82,32 +78,14 @@ extension ImageModel {
         }
     }
 
-    private enum SaveError: Error {
-        case noAccess(URL)
-        case isOriginal
-    }
-
     private func saving(_ body: @MainActor () async throws -> URL?) async {
         guard image != nil, !isSaving else { return }
         isSaving = true
         defer { isSaving = false }
         do {
             if let url = try await body() { savedFile = SavedFile(url: url) }
-        } catch SaveError.isOriginal {
-            message = loc("Das Original wird nie überschrieben. Bitte wähle einen anderen Namen.",
-                          "The original is never overwritten. Please choose another name.")
-        } catch SaveError.noAccess(let folder) {
-            message = loc("Pic to me darf nicht in „\(folder.lastPathComponent)“ speichern. Mit ⇧⌘S kannst du einen anderen Ort wählen.",
-                          "Pic to me may not save in “\(folder.lastPathComponent)”. Press ⇧⌘S to choose another place.")
-        } catch let error as ImageEngineError {
-            message = error == .encodingFailed(settings.options.format)
-                ? loc("Das Bild lässt sich in dieser Größe nicht als \(settings.options.format.label) speichern.",
-                      "The image cannot be saved as \(settings.options.format.label) at this size.")
-                : loc("Das Bild konnte nicht berechnet werden. Vielleicht ist die Zielgröße zu groß.",
-                      "The image could not be rendered. The target size may be too large.")
         } catch {
-            message = loc("Speichern fehlgeschlagen: \(error.localizedDescription)",
-                          "Saving failed: \(error.localizedDescription)")
+            message = ErrorText.saving(error)
         }
     }
 
@@ -116,42 +94,6 @@ extension ImageModel {
         return settings.naming.fileName(
             for: sourceURL?.lastPathComponent ?? loc("Bild", "Image"), size: outputSize, isResized: isResized,
             isCropped: editForExport?.isCropped ?? false, format: format)
-    }
-
-    /// Zielordner für ⌘S. Fehlt die Freigabe, fragt die App einmal danach; `nil` bei Abbruch.
-    private func destinationFolder() -> URL? {
-        if settings.location == .besideOriginal, let sourceURL {
-            let folder = sourceURL.deletingLastPathComponent()
-            if folders.perform(in: folder, {}) { return folder }
-            let chosen = folders.choose(suggestion: folder, message: loc(
-                "Damit Pic to me Kopien neben dem Original speichern kann, gib bitte den Ordner „\(folder.lastPathComponent)“ frei. Das ist nur einmal nötig.",
-                "To save copies next to the original, please allow access to the folder “\(folder.lastPathComponent)”. This is needed only once."))
-            // Wer hier einen anderen Ordner wählt, will offenbar dorthin speichern.
-            return chosen.map { FolderAccess.covers($0, folder) ? folder : $0 }
-        }
-        if let fixed = settings.fixedFolder, folders.perform(in: fixed, {}) { return fixed }
-        return chooseFixedFolder()
-    }
-
-    @discardableResult
-    func chooseFixedFolder() -> URL? {
-        let folder = folders.choose(suggestion: settings.fixedFolder, message: loc(
-            "Wähle den Ordner, in dem Pic to me Bilder speichert.", "Choose the folder where Pic to me saves images."))
-        if let folder { settings.fixedFolder = folder }
-        return folder
-    }
-
-    /// Wählt einen freien Namen und schreibt. Taucht die Datei genau dazwischen auf, geht es mit dem nächsten weiter.
-    private static func writeCopy(_ data: Data, name: String, to folder: URL) throws -> URL {
-        while true {
-            let url = FileNaming.availableURL(for: name, in: folder)
-            do {
-                try ImageExporter.write(data, toNewFile: url)
-                return url
-            } catch CocoaError.fileWriteFileExists {
-                continue
-            }
-        }
     }
 
     private static func isSameFile(_ a: URL, _ b: URL) -> Bool {

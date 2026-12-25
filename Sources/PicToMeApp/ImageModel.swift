@@ -21,7 +21,7 @@ final class ImageModel {
     var isSaving = false
     var savedFile: SavedFile?
     let settings: ExportSettings
-    @ObservationIgnored let folders: FolderAccess
+    @ObservationIgnored let saver: FileSaver
     @ObservationIgnored let worker = ExportWorker()
 
     /// Zuschnitt-Rahmen in Pixeln von `image`, noch nicht übernommen.
@@ -55,26 +55,29 @@ final class ImageModel {
 
     private let defaults: UserDefaults
     private enum Key {
-        static let lastSide = "lastPresetLongerSide"
         static let presets = "customPresets"
     }
 
     init(defaults: UserDefaults = .standard, askForFolder: @escaping FolderAccess.Ask = FolderAccess.askWithPanel) {
         self.defaults = defaults
         settings = ExportSettings(defaults: defaults)
-        folders = FolderAccess(defaults: defaults, ask: askForFolder)
+        saver = FileSaver(settings: settings, folders: FolderAccess(defaults: defaults, ask: askForFolder))
         if let data = defaults.data(forKey: Key.presets) {
             customPresets = (try? JSONDecoder().decode([SizePreset].self, from: data)) ?? []
         }
     }
 
+    /// Batch-Modus; `nil` beim Einzelbild. Ein zuvor geöffnetes Bild bleibt im Hintergrund erhalten.
+    private(set) var batch: BatchModel?
+
     var title: String {
+        if let batch { return imageCount(batch.items.count) }
         guard loaded != nil else { return AppIdentity.name }
         return sourceURL?.lastPathComponent ?? loc("Eingefügtes Bild", "Pasted image")
     }
 
     /// Pixelmaße ohne Tausendertrennung.
-    var sizeText: String { size.map { "\($0.width) × \($0.height) px" } ?? "" }
+    var sizeText: String { batch != nil ? "" : size.map { "\($0.width) × \($0.height) px" } ?? "" }
 
     var size: PixelSize? { image.map { PixelSize($0) } }
 
@@ -193,7 +196,7 @@ final class ImageModel {
         fieldEditIsRecorded = false
         setResize(.original)
         fieldEditIsRecorded = false
-        defaults.removeObject(forKey: Key.lastSide)
+        settings.lastPresetSide = nil
     }
 
     func usePreset(longerSide: Int) {
@@ -201,7 +204,7 @@ final class ImageModel {
         fieldEditIsRecorded = false
         setResize(.longerSide(longerSide))
         fieldEditIsRecorded = false
-        defaults.set(longerSide, forKey: Key.lastSide)
+        settings.lastPresetSide = longerSide
     }
 
     func use(_ preset: SizePreset) {
@@ -259,8 +262,11 @@ final class ImageModel {
 
     /// Ein neues Bild übernimmt das zuletzt gewählte Preset, aber nur, wenn es dafür groß genug ist.
     private func applyRememberedPreset() {
-        let side = defaults.integer(forKey: Key.lastSide)
-        resize = side > 0 && side <= (size?.longerSide ?? 0) ? .longerSide(side) : .original
+        if let side = settings.lastPresetSide, side <= (size?.longerSide ?? 0) {
+            resize = .longerSide(side)
+        } else {
+            resize = .original
+        }
     }
 
     // MARK: Rückgängig
@@ -323,20 +329,45 @@ final class ImageModel {
     func showOpenPanel() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = LoadedImage.readableTypes
-        panel.allowsMultipleSelection = false
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = true
         if panel.runModal() == .OK { Task { await open(panel.urls) } }
     }
 
-    /// Dateien aus Finder, Dock, Ablage oder Drag & Drop.
+    /// Dateien und Ordner aus Finder, Dock, Ablage oder Drag & Drop. Ein Bild wird geöffnet, mehrere kommen in den
+    /// Batch-Modus; ist er schon offen, kommen sie dazu.
     func open(_ urls: [URL]) async {
-        guard let url = urls.first else { return }
-        let isFolder = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
-        guard urls.count == 1, !isFolder else {
-            // Der Batch-Modus ist noch nicht gebaut.
-            message = loc("Mehrere Bilder und Ordner werden noch nicht unterstützt. Bitte öffne ein einzelnes Bild.",
-                          "Multiple images and folders are not supported yet. Please open a single image.")
+        guard let first = urls.first else { return }
+        if batch == nil, urls.count == 1, !ImageFiles.isFolder(first) { return await open(first) }
+        guard batch?.isRunning != true else {
+            message = loc("Bitte warte, bis die laufenden Bilder fertig sind.",
+                          "Please wait until the current images are finished.")
             return
         }
+        // Ein Ordner im Netz oder mit tausenden Dateien braucht einen Moment.
+        let selection = await Task.detached(priority: .userInitiated) {
+            let scopes = urls.filter { $0.startAccessingSecurityScopedResource() }
+            defer { scopes.forEach { $0.stopAccessingSecurityScopedResource() } }
+            return ImageFiles.collect(urls)
+        }.value
+        if selection.images.isEmpty {
+            message = loc("Darin ist kein Bild, das Pic to me öffnen kann.",
+                          "This does not contain an image Pic to me can open.")
+        } else if let batch {
+            batch.add(selection, roots: urls)
+        } else {
+            let new = BatchModel(saver: saver)
+            new.add(selection, roots: urls)
+            batch = new
+        }
+    }
+
+    func closeBatch() {
+        batch?.close()
+        batch = nil
+    }
+
+    private func open(_ url: URL) async {
         await load(from: url) {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
@@ -345,6 +376,11 @@ final class ImageModel {
     }
 
     func open(_ data: Data) async {
+        guard batch == nil else {
+            message = loc("Eingefügte Bilder lassen sich nur einzeln bearbeiten. Schließe dafür zuerst die Liste.",
+                          "Pasted images can only be edited one at a time. Please close the list first.")
+            return
+        }
         await load(from: nil) { try LoadedImage.load(from: data) }
     }
 
@@ -383,17 +419,7 @@ final class ImageModel {
             applyRememberedPreset()
         case .failure(let error):
             // Das bisherige Bild bleibt geöffnet.
-            message = Self.describe(error, file: url?.lastPathComponent)
+            message = ErrorText.loading(error, file: url?.lastPathComponent)
         }
-    }
-
-    private static func describe(_ error: Error, file: String?) -> String {
-        let name = file.map { "„\($0)“" } ?? loc("Das Bild", "The image")
-        if error is ImageEngineError {
-            return loc("\(name) ist kein unterstütztes Bild oder beschädigt.",
-                       "\(name) is damaged or not a supported image.")
-        }
-        return loc("\(name) lässt sich nicht lesen: \(error.localizedDescription)",
-                   "\(name) cannot be read: \(error.localizedDescription)")
     }
 }

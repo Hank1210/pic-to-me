@@ -39,7 +39,7 @@ struct SettingsView: View {
                              ?? loc("Nicht gewählt", "Not chosen"))
                             .foregroundStyle(.secondary)
                             .help(settings.fixedFolder?.path ?? "")
-                        Button(loc("Wählen …", "Choose…")) { model.chooseFixedFolder() }
+                        Button(loc("Wählen …", "Choose…")) { model.saver.chooseFixedFolder() }
                     }
                 }
                 Text(loc("Eingefügte Bilder landen immer im festen Ordner.",

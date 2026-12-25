@@ -71,14 +71,25 @@ final class ImageModelTests: XCTestCase {
         XCTAssertNil(model.loaded)
     }
 
-    func testFolderAndMultipleFilesShowMessage() async throws {
-        let url = try file("a.png", png(width: 3, height: 2))
-        for urls in [[folder!], [url, url]] {
+    func testSeveralFilesOrAFolderStartTheBatchMode() async throws {
+        let a = try file("a.png", png(width: 3, height: 2))
+        let b = try file("b.png", png(width: 3, height: 2))
+        for urls in [[a, b], [folder!]] {
             let model = makeModel()
             await model.open(urls)
-            XCTAssertNotNil(model.message)
+            XCTAssertEqual(model.batch?.items.map(\.url.lastPathComponent), ["a.png", "b.png"])
             XCTAssertNil(model.loaded)
+            model.closeBatch()
+            XCTAssertNil(model.batch)
         }
+    }
+
+    func testFolderWithoutImagesShowsMessage() async throws {
+        _ = try file("text.txt", Data("Text".utf8))
+        let model = makeModel()
+        await model.open([folder])
+        XCTAssertNotNil(model.message)
+        XCTAssertNil(model.batch)
     }
 
     func testPastesImageData() async throws {
@@ -311,6 +322,6 @@ final class ImageModelTests: XCTestCase {
         let plist = try XCTUnwrap(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
         let documents = try XCTUnwrap(plist["CFBundleDocumentTypes"] as? [[String: Any]])
         let declared = documents.flatMap { $0["LSItemContentTypes"] as? [String] ?? [] }
-        XCTAssertEqual(Set(declared), Set(LoadedImage.readableTypes.map(\.identifier)))
+        XCTAssertEqual(Set(declared), Set(LoadedImage.readableTypes.map(\.identifier) + ["public.folder"]))
     }
 }

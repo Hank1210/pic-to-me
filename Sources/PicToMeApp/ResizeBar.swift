@@ -27,18 +27,9 @@ struct ResizeBar: View {
 
             Spacer(minLength: 0)
 
-            HStack(spacing: 4) {
-                ForEach(SizePreset.standardSides, id: \.self) { side in
-                    Toggle(isOn: Binding(get: { model.resize == .longerSide(side) },
-                                         set: { $0 ? model.usePreset(longerSide: side) : model.useOriginalSize() })) {
-                        Text(verbatim: "\(side)").monospacedDigit()
-                    }
-                    .toggleStyle(.button)
-                    .help(loc("Längere Seite \(side) px; noch einmal klicken für Originalgröße",
-                              "Longer side \(side) px; click again for original size"))
-                }
+            PresetButtons(selected: selectedSide) { side in
+                if let side { model.usePreset(longerSide: side) } else { model.useOriginalSize() }
             }
-            .fixedSize()
             presetMenu
         }
         .padding(.horizontal, 12)
@@ -66,7 +57,7 @@ struct ResizeBar: View {
     private var presetMenu: some View {
         Menu {
             ForEach(model.customPresets) { preset in
-                Button { model.use(preset) } label: { Text(verbatim: describe(preset)) }
+                Button { model.use(preset) } label: { Text(verbatim: preset.summary) }
             }
             if !model.customPresets.isEmpty { Divider() }
             Button(loc("Eigenes Preset anlegen …", "New Preset…")) { showsPresetSheet = true }
@@ -84,9 +75,14 @@ struct ResizeBar: View {
         .help(loc("Eigene Presets", "Custom presets"))
     }
 
-    private func describe(_ preset: SizePreset) -> String {
-        let quality = preset.format.supportsQuality ? " \(Int((preset.quality * 100).rounded())) %" : ""
-        return "\(preset.name) – \(preset.longerSide) px, \(preset.format.label)\(quality)"
+    private var selectedSide: Int? { if case .longerSide(let side) = model.resize { side } else { nil } }
+}
+
+extension SizePreset {
+    /// Zum Beispiel „Blog – 1200 px, JPG 85 %“.
+    var summary: String {
+        let quality = format.supportsQuality ? " \(Int((quality * 100).rounded())) %" : ""
+        return "\(name) – \(longerSide) px, \(format.label)\(quality)"
     }
 }
 

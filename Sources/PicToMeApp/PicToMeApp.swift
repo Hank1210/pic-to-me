@@ -30,11 +30,15 @@ private struct FileCommands: View {
         Button(loc("Öffnen …", "Open…")) { model.showOpenPanel() }.keyboardShortcut("o")
         Divider()
         Group {
-            Button(loc("Kopie speichern", "Save Copy")) { Task { await model.saveCopy() } }.keyboardShortcut("s")
+            Button(model.batch == nil ? loc("Kopie speichern", "Save Copy") : loc("Alle speichern", "Save All")) {
+                if let batch = model.batch { batch.start() } else { Task { await model.saveCopy() } }
+            }
+            .keyboardShortcut("s")
             Button(loc("Speichern unter …", "Save As…")) { Task { await model.saveAs() } }
                 .keyboardShortcut("s", modifiers: [.command, .shift])
+                .disabled(model.batch != nil)
         }
-        .disabled(model.image == nil || model.isSaving)
+        .disabled((model.image == nil && model.batch == nil) || model.isSaving)
     }
 }
 
@@ -43,16 +47,29 @@ private struct ImageCommands: View {
 
     var body: some View {
         Group {
-            Button(loc("Nach links drehen", "Rotate Left")) { model.rotate(.left) }.keyboardShortcut("l")
-            Button(loc("Nach rechts drehen", "Rotate Right")) { model.rotate(.right) }.keyboardShortcut("r")
+            Group {
+                Button(loc("Nach links drehen", "Rotate Left")) { model.rotate(.left) }.keyboardShortcut("l")
+                Button(loc("Nach rechts drehen", "Rotate Right")) { model.rotate(.right) }.keyboardShortcut("r")
+            }
+            .disabled(model.batch != nil)
             Divider()
-            Button(loc("Originalgröße", "Original Size")) { model.useOriginalSize() }.keyboardShortcut("0")
+            Button(loc("Originalgröße", "Original Size")) { use(nil) }.keyboardShortcut("0")
             ForEach(Array(SizePreset.standardSides.enumerated()), id: \.element) { index, side in
-                Button { model.usePreset(longerSide: side) } label: { Text(verbatim: "\(side) px") }
+                Button { use(side) } label: { Text(verbatim: "\(side) px") }
                     .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))
             }
         }
-        .disabled(model.image == nil)
+        .disabled(model.image == nil && model.batch == nil)
+    }
+
+    private func use(_ side: Int?) {
+        if let batch = model.batch {
+            batch.use(longerSide: side)
+        } else if let side {
+            model.usePreset(longerSide: side)
+        } else {
+            model.useOriginalSize()
+        }
     }
 }
 
@@ -60,9 +77,9 @@ private struct UndoCommands: View {
     let model: ImageModel
 
     var body: some View {
-        Button(loc("Widerrufen", "Undo")) { model.undo() }.keyboardShortcut("z").disabled(!model.canUndo)
+        Button(loc("Widerrufen", "Undo")) { model.undo() }.keyboardShortcut("z").disabled(!model.canUndo || model.batch != nil)
         Button(loc("Wiederholen", "Redo")) { model.redo() }
-            .keyboardShortcut("z", modifiers: [.command, .shift]).disabled(!model.canRedo)
+            .keyboardShortcut("z", modifiers: [.command, .shift]).disabled(!model.canRedo || model.batch != nil)
     }
 }
 

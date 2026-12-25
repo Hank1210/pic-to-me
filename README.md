@@ -6,7 +6,8 @@ access, and your original images are never changed.
 Sister app of [Scan to me](https://github.com/Hank1210/scan-to-me) and [PDF to me](https://github.com/Hank1210/pdf-to-me).
 
 > **Status:** in early development. Single images can be opened, cropped, rotated, resized
-> and saved as JPG, PNG or HEIC. Batch mode is not built yet.
+> and saved as JPG, PNG or HEIC. Several images can be resized together. Batch
+> renaming is not built yet.
 
 ## Building
 

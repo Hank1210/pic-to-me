@@ -14,12 +14,15 @@ final class ExportSettings {
     var location = SaveLocation.besideOriginal { didSet { store() } }
     /// Fester Ordner; auch für eingefügte Bilder, die keinen eigenen Ordner haben.
     var fixedFolder: URL? { didSet { store() } }
+    /// Zuletzt gewähltes Preset (längere Seite); `nil` = Originalgröße.
+    var lastPresetSide: Int? { didSet { store() } }
 
     private struct Stored: Codable {
         var options: ExportOptions
         var naming: FileNaming
         var location: SaveLocation
         var fixedFolder: URL?
+        var lastPresetSide: Int?
     }
 
     private static let key = "exportSettings"
@@ -33,10 +36,12 @@ final class ExportSettings {
         naming = stored.naming
         location = stored.location
         fixedFolder = stored.fixedFolder
+        lastPresetSide = stored.lastPresetSide
     }
 
     private func store() {
-        let stored = Stored(options: options, naming: naming, location: location, fixedFolder: fixedFolder)
+        let stored = Stored(options: options, naming: naming, location: location, fixedFolder: fixedFolder,
+                            lastPresetSide: lastPresetSide)
         defaults.set(try? JSONEncoder().encode(stored), forKey: Self.key)
     }
 }
