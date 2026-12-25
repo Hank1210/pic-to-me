@@ -75,7 +75,7 @@ private struct CropOverlay: View {
             grips(frame).stroke(.white, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
                 .shadow(color: .black.opacity(0.6), radius: 1)
 
-            Text(verbatim: "\(Int(model.cropFrame.width)) × \(Int(model.cropFrame.height)) px")
+            Text(verbatim: sizeText)
                 .font(.caption.monospacedDigit())
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
@@ -96,12 +96,20 @@ private struct CropOverlay: View {
         .accessibilityLabel(loc("Zuschnitt-Rahmen", "Crop frame"))
     }
 
+    private var sizeText: String {
+        let frame = "\(Int(model.cropFrame.width)) × \(Int(model.cropFrame.height))"
+        guard model.isResized, let output = model.outputSize else { return "\(frame) px" }
+        return "\(frame) → \(output.width) × \(output.height) px"
+    }
+
     private var dragGesture: some Gesture {
         DragGesture(minimumDistance: 0)
             .updating($isDragging) { _, state, _ in state = true }
             .onChanged { value in
                 // Eine abgebrochene Bewegung meldet kein Ende; der neue Startpunkt verrät die nächste.
                 if drag?.location != value.startLocation {
+                    // Ein Klick ins Bild beendet die Eingabe in einem Zahlenfeld.
+                    NSApp.keyWindow?.makeFirstResponder(nil)
                     drag = Drag(location: value.startLocation, frame: model.cropFrame,
                                 handle: CropHandle.at(value.startLocation, in: frame, tolerance: Self.tolerance))
                 }

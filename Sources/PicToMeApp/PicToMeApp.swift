@@ -1,3 +1,4 @@
+import ImageEngine
 import SwiftUI
 
 @main
@@ -28,6 +29,12 @@ private struct ImageCommands: View {
         Group {
             Button(loc("Nach links drehen", "Rotate Left")) { model.rotate(.left) }.keyboardShortcut("l")
             Button(loc("Nach rechts drehen", "Rotate Right")) { model.rotate(.right) }.keyboardShortcut("r")
+            Divider()
+            Button(loc("Originalgröße", "Original Size")) { model.useOriginalSize() }.keyboardShortcut("0")
+            ForEach(Array(SizePreset.standardSides.enumerated()), id: \.element) { index, side in
+                Button { model.usePreset(longerSide: side) } label: { Text(verbatim: "\(side) px") }
+                    .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))
+            }
         }
         .disabled(model.image == nil)
     }
@@ -51,7 +58,8 @@ private struct PasteboardCommands: View {
         Button(loc("Ausschneiden", "Cut")) { send(#selector(NSText.cut(_:))) }.keyboardShortcut("x")
         Button(loc("Kopieren", "Copy")) { send(#selector(NSText.copy(_:))) }.keyboardShortcut("c")
         Button(loc("Einsetzen", "Paste")) {
-            if NSApp.keyWindow?.firstResponder is NSText {
+            // Liegt nur ein Bild in der Ablage, ist auch bei aktivem Zahlenfeld das Bild gemeint.
+            if NSApp.keyWindow?.firstResponder is NSText, NSPasteboard.general.string(forType: .string) != nil {
                 send(#selector(NSText.paste(_:)))
             } else {
                 Task { await model.paste() }

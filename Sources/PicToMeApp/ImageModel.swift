@@ -25,7 +25,18 @@ final class ImageModel {
         var cropFrame: CGRect
         var ratio: AspectRatio
         var orientation: Orientation
+        var resize: ResizeSpec
     }
+
+    private(set) var resize = ResizeSpec.original
+    private(set) var locksProportions = true
+    private(set) var customPresets: [SizePreset] = []
+    /// Format und Qualität für den Export; eigene Presets setzen sie mit.
+    private(set) var exportOptions = ExportOptions()
+    /// `true`, solange ein Zahlenfeld den Fokus hat. Enter und Esc gelten dann dem Feld, nicht dem Zuschnitt.
+    private(set) var isEditingField = false
+    /// Alle Eingaben während eines Feldbesuchs zählen als ein Schritt für Rückgängig.
+    private var fieldEditIsRecorded = false
 
     private(set) var edit = ImageEdit()
     private var undoStack: [Snapshot] = []
@@ -33,6 +44,19 @@ final class ImageModel {
 
     /// Zählt Ladevorgänge. Ein langsames älteres Bild darf ein neueres nicht ersetzen.
     private var generation = 0
+
+    private let defaults: UserDefaults
+    private enum Key {
+        static let lastSide = "lastPresetLongerSide"
+        static let presets = "customPresets"
+    }
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        if let data = defaults.data(forKey: Key.presets) {
+            customPresets = (try? JSONDecoder().decode([SizePreset].self, from: data)) ?? []
+        }
+    }
 
     var title: String {
         guard loaded != nil else { return AppIdentity.name }
@@ -95,6 +119,7 @@ final class ImageModel {
             // Der Rahmen dreht sich mit und zeigt weiter denselben Ausschnitt.
             model.cropFrame = CropGeometry.rotated(model.cropFrame, in: size, rotation)
             model.orientation = model.orientation == .landscape ? .portrait : .landscape
+            model.resize = model.resize.rotated
         }
     }
 
@@ -107,6 +132,125 @@ final class ImageModel {
         ratio = .free
         orientation = .landscape
         cropFrame = size?.bounds ?? .zero
+    }
+
+    // MARK: Skalieren
+
+    /// Größe des Zuschnitt-Rahmens. Speichern wendet den Rahmen an, deshalb ist er die Grundlage der Zielgröße.
+    private var frameSize: PixelSize? {
+        image == nil ? nil : PixelSize(width: Int(cropFrame.width), height: Int(cropFrame.height))
+    }
+
+    /// Pixelgröße, mit der das Bild gespeichert wird.
+    var outputSize: PixelSize? { frameSize.map { resize.size(for: $0) } }
+    var isResized: Bool { outputSize != frameSize }
+
+    var isUpscaling: Bool {
+        guard let frameSize, let outputSize else { return false }
+        return ResizeCalculator.isUpscaling(from: frameSize, to: outputSize)
+    }
+
+    /// Zielgröße in Prozent; `nil` bei verzerrten Bildern, dort gibt es keinen gemeinsamen Wert.
+    var outputPercent: Double? {
+        guard let frameSize, let outputSize else { return nil }
+        if case .percent(let percent) = resize { return percent }
+        if case .exact = resize, ResizeCalculator.size(of: frameSize, width: outputSize.width) != outputSize {
+            return nil
+        }
+        return Double(outputSize.longerSide) / Double(frameSize.longerSide) * 100
+    }
+
+    func setWidth(_ width: Int) {
+        guard let outputSize else { return }
+        setResize(locksProportions ? .width(width) : .exact(PixelSize(width: width, height: outputSize.height)))
+    }
+
+    func setHeight(_ height: Int) {
+        guard let outputSize else { return }
+        setResize(locksProportions ? .height(height) : .exact(PixelSize(width: outputSize.width, height: height)))
+    }
+
+    func setPercent(_ percent: Double) { setResize(.percent(percent)) }
+
+    func toggleProportions() {
+        locksProportions.toggle()
+        // Beim Koppeln folgt die Höhe wieder der Breite.
+        if locksProportions, case .exact(let size) = resize { setResize(.width(size.width)) }
+    }
+
+    func useOriginalSize() {
+        // Ein Klick auf eine Größe ist ein eigener Schritt, auch wenn gerade ein Zahlenfeld aktiv ist.
+        fieldEditIsRecorded = false
+        setResize(.original)
+        fieldEditIsRecorded = false
+        defaults.removeObject(forKey: Key.lastSide)
+    }
+
+    func usePreset(longerSide: Int) {
+        guard image != nil else { return }
+        fieldEditIsRecorded = false
+        setResize(.longerSide(longerSide))
+        fieldEditIsRecorded = false
+        defaults.set(longerSide, forKey: Key.lastSide)
+    }
+
+    func use(_ preset: SizePreset) {
+        guard image != nil else { return }
+        exportOptions.format = preset.format
+        exportOptions.quality = preset.quality
+        usePreset(longerSide: preset.longerSide)
+    }
+
+    /// Speichert ein eigenes Preset; ein vorhandenes mit gleichem Namen wird ersetzt.
+    func save(_ preset: SizePreset) {
+        if let index = customPresets.firstIndex(where: { $0.name == preset.name }) {
+            customPresets[index] = preset
+        } else {
+            customPresets.append(preset)
+        }
+        storePresets()
+    }
+
+    func delete(_ preset: SizePreset) {
+        customPresets.removeAll { $0.id == preset.id }
+        storePresets()
+    }
+
+    private func storePresets() {
+        defaults.set(try? JSONEncoder().encode(customPresets), forKey: Key.presets)
+    }
+
+    func beginFieldEdit() {
+        isEditingField = true
+        fieldEditIsRecorded = false
+    }
+
+    func endFieldEdit() {
+        isEditingField = false
+        fieldEditIsRecorded = false
+    }
+
+    /// Esc im Feld: verwirft, was seit dem Hineinklicken eingegeben wurde.
+    func cancelFieldEdit() {
+        if fieldEditIsRecorded { undo() }
+        endFieldEdit()
+    }
+
+    private func setResize(_ next: ResizeSpec) {
+        guard let frameSize, next != resize, next.size(for: frameSize).longerSide <= ResizeSpec.maximumSide
+        else { return }
+        if !fieldEditIsRecorded {
+            undoStack.append(snapshot)
+            redoStack = []
+            fieldEditIsRecorded = isEditingField
+        }
+        resize = next
+    }
+
+    /// Ein neues Bild übernimmt das zuletzt gewählte Preset, aber nur, wenn es dafür groß genug ist.
+    private func applyRememberedPreset() {
+        let side = defaults.integer(forKey: Key.lastSide)
+        resize = side > 0 && side <= (size?.longerSide ?? 0) ? .longerSide(side) : .original
     }
 
     // MARK: Rückgängig
@@ -131,7 +275,8 @@ final class ImageModel {
     }
 
     private var snapshot: Snapshot {
-        Snapshot(edit: edit, cropFrame: cropFrame, ratio: ratio, orientation: orientation)
+        Snapshot(edit: edit, cropFrame: cropFrame, ratio: ratio, orientation: orientation,
+                 resize: resize)
     }
 
     private func change(to next: ImageEdit, then update: (ImageModel) -> Void) {
@@ -145,6 +290,8 @@ final class ImageModel {
     private func restore(_ snapshot: Snapshot) -> Bool {
         guard render(snapshot.edit) else { return false }
         (cropFrame, ratio, orientation) = (snapshot.cropFrame, snapshot.ratio, snapshot.orientation)
+        resize = snapshot.resize
+        fieldEditIsRecorded = false
         return true
     }
 
@@ -219,7 +366,9 @@ final class ImageModel {
             edit = ImageEdit()
             undoStack = []
             redoStack = []
+            fieldEditIsRecorded = false
             resetFrame()
+            applyRememberedPreset()
         case .failure(let error):
             // Das bisherige Bild bleibt geöffnet.
             message = Self.describe(error, file: url?.lastPathComponent)

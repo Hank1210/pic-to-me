@@ -12,6 +12,8 @@ struct ContentView: View {
                     CropBar(model: model)
                     Divider()
                     CropCanvas(model: model, image: image)
+                    Divider()
+                    ResizeBar(model: model)
                 }
             } else {
                 EmptyState(isDropTarget: isDropTarget) { model.showOpenPanel() }
@@ -19,7 +21,7 @@ struct ContentView: View {
             if model.isLoading { ProgressView() }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .frame(minWidth: 780, minHeight: 480)
+        .frame(minWidth: 820, minHeight: 480)
         .overlay {
             if isDropTarget, model.loaded != nil {
                 Rectangle().strokeBorder(Color.accentColor, lineWidth: 4)

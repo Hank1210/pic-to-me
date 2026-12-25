@@ -27,11 +27,11 @@ struct CropBar: View {
             button(loc("Nach rechts drehen (⌘R)", "Rotate right (⌘R)"), "rotate.right") { model.rotate(.right) }
 
             Button(loc("Zurücksetzen", "Reset")) { model.resetCrop() }
-                .keyboardShortcut(.cancelAction)
+                .keyboardShortcut(model.isEditingField ? nil : .cancelAction)
                 .help(loc("Rahmen zurücksetzen (Esc)", "Reset the frame (Esc)"))
                 .disabled(!model.canResetCrop)
             Button(loc("Zuschneiden", "Crop")) { model.applyCrop() }
-                .keyboardShortcut(.defaultAction)
+                .keyboardShortcut(model.isEditingField ? nil : .defaultAction)
                 .help(loc("Zuschnitt übernehmen (Enter)", "Apply the crop (Enter)"))
                 .disabled(!model.canCrop)
         }

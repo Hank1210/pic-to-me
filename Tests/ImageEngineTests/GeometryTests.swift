@@ -95,6 +95,23 @@ final class GeometryTests: XCTestCase {
         _ = ResizeCalculator.size(of: PixelSize(width: 1, height: 10_000), width: .max)
     }
 
+    func testResizeSpec() {
+        let source = PixelSize(width: 4000, height: 3000)
+        let exact = PixelSize(width: 10, height: 99)
+        let expected: [(ResizeSpec, PixelSize, ResizeSpec)] = [
+            (.original, source, .original),
+            (.longerSide(1200), PixelSize(width: 1200, height: 900), .longerSide(1200)),
+            (.width(800), PixelSize(width: 800, height: 600), .height(800)),
+            (.height(300), PixelSize(width: 400, height: 300), .width(300)),
+            (.percent(10), PixelSize(width: 400, height: 300), .percent(10)),
+            (.exact(exact), exact, .exact(PixelSize(width: 99, height: 10))),
+        ]
+        for (spec, size, rotated) in expected {
+            XCTAssertEqual(spec.size(for: source), size)
+            XCTAssertEqual(spec.rotated, rotated)
+        }
+    }
+
     func testUpscalingIsDetected() {
         let source = PixelSize(width: 1000, height: 500)
         XCTAssertFalse(ResizeCalculator.isUpscaling(from: source, to: source))

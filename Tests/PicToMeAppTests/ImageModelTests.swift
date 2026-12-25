@@ -8,18 +8,25 @@ import XCTest
 final class ImageModelTests: XCTestCase {
     private var folder: URL!
     private var pasteboard: NSPasteboard!
+    private var defaults: UserDefaults!
+    private let suite = "PicToMeAppTests"
 
     override func setUp() async throws {
         folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         // Eigene Ablage, damit die Tests die des Nutzers nicht anfassen.
         pasteboard = NSPasteboard.withUniqueName()
+        defaults = UserDefaults(suiteName: suite)
+        defaults.removePersistentDomain(forName: suite)
     }
 
     override func tearDown() async throws {
         pasteboard.releaseGlobally()
+        defaults.removePersistentDomain(forName: suite)
         try FileManager.default.removeItem(at: folder)
     }
+
+    private func makeModel() -> ImageModel { ImageModel(defaults: defaults) }
 
     private func png(width: Int, height: Int) throws -> Data {
         let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
@@ -35,7 +42,7 @@ final class ImageModelTests: XCTestCase {
     }
 
     func testOpensFile() async throws {
-        let model = ImageModel()
+        let model = makeModel()
         let url = try file("a.png", png(width: 30, height: 20))
         await model.open([url])
         XCTAssertEqual(model.loaded?.size, PixelSize(width: 30, height: 20))
@@ -47,7 +54,7 @@ final class ImageModelTests: XCTestCase {
     }
 
     func testBrokenFileKeepsCurrentImage() async throws {
-        let model = ImageModel()
+        let model = makeModel()
         let url = try file("a.png", png(width: 30, height: 20))
         await model.open([url])
         await model.open([try file("b.png", Data("kein Bild".utf8))])
@@ -58,7 +65,7 @@ final class ImageModelTests: XCTestCase {
     }
 
     func testMissingFileShowsMessage() async {
-        let model = ImageModel()
+        let model = makeModel()
         await model.open([folder.appendingPathComponent("fehlt.png")])
         XCTAssertNotNil(model.message)
         XCTAssertNil(model.loaded)
@@ -67,7 +74,7 @@ final class ImageModelTests: XCTestCase {
     func testFolderAndMultipleFilesShowMessage() async throws {
         let url = try file("a.png", png(width: 3, height: 2))
         for urls in [[folder!], [url, url]] {
-            let model = ImageModel()
+            let model = makeModel()
             await model.open(urls)
             XCTAssertNotNil(model.message)
             XCTAssertNil(model.loaded)
@@ -75,7 +82,7 @@ final class ImageModelTests: XCTestCase {
     }
 
     func testPastesImageData() async throws {
-        let model = ImageModel()
+        let model = makeModel()
         pasteboard.declareTypes([.png], owner: nil)
         pasteboard.setData(try png(width: 50, height: 40), forType: .png)
         await model.paste(from: pasteboard)
@@ -84,7 +91,7 @@ final class ImageModelTests: XCTestCase {
     }
 
     func testPastePrefersFileOverItsIcon() async throws {
-        let model = ImageModel()
+        let model = makeModel()
         let url = try file("a.png", png(width: 30, height: 20))
         let item = NSPasteboardItem()
         item.setString(url.absoluteString, forType: .fileURL)
@@ -97,7 +104,7 @@ final class ImageModelTests: XCTestCase {
     }
 
     func testPasteWithoutImageShowsMessage() async {
-        let model = ImageModel()
+        let model = makeModel()
         pasteboard.clearContents()
         pasteboard.setString("Text", forType: .string)
         await model.paste(from: pasteboard)
@@ -107,7 +114,7 @@ final class ImageModelTests: XCTestCase {
     // MARK: Zuschneiden
 
     private func model(width: Int, height: Int) async throws -> ImageModel {
-        let model = ImageModel()
+        let model = makeModel()
         await model.open(try png(width: width, height: height))
         return model
     }
@@ -184,6 +191,117 @@ final class ImageModelTests: XCTestCase {
         XCTAssertEqual(model.cropFrame.size, CGSize(width: 225, height: 400))
         XCTAssertEqual(model.orientation, .portrait)
         XCTAssertEqual(model.ratio, .sixteenNine)
+    }
+
+    // MARK: Skalieren
+
+    func testWidthAndHeightAreCoupledUntilUnlocked() async throws {
+        let model = try await model(width: 400, height: 300)
+        XCTAssertFalse(model.isResized)
+        model.setWidth(200)
+        XCTAssertEqual(model.outputSize, PixelSize(width: 200, height: 150))
+        model.setHeight(75)
+        XCTAssertEqual(model.outputSize, PixelSize(width: 100, height: 75))
+        XCTAssertEqual(model.outputPercent, 25)
+
+        model.toggleProportions()
+        model.setWidth(300)
+        XCTAssertEqual(model.outputSize, PixelSize(width: 300, height: 75))
+        XCTAssertNil(model.outputPercent)
+        model.toggleProportions()
+        XCTAssertEqual(model.outputSize, PixelSize(width: 300, height: 225))
+    }
+
+    func testOutputFollowsTheCropFrame() async throws {
+        let model = try await model(width: 4000, height: 3000)
+        model.usePreset(longerSide: 1200)
+        XCTAssertEqual(model.outputSize, PixelSize(width: 1200, height: 900))
+        model.select(.sixteenNine)
+        XCTAssertEqual(model.outputSize, PixelSize(width: 1200, height: 675))
+        model.applyCrop()
+        XCTAssertEqual(model.outputSize, PixelSize(width: 1200, height: 675))
+        model.rotate(.right)
+        XCTAssertEqual(model.outputSize, PixelSize(width: 675, height: 1200))
+    }
+
+    func testRotationSwapsTypedWidth() async throws {
+        let model = try await model(width: 400, height: 300)
+        model.setWidth(200)
+        model.rotate(.left)
+        XCTAssertEqual(model.outputSize, PixelSize(width: 150, height: 200))
+    }
+
+    func testUpscalingWarns() async throws {
+        let model = try await model(width: 400, height: 300)
+        model.usePreset(longerSide: 400)
+        XCTAssertFalse(model.isUpscaling)
+        model.setPercent(101)
+        XCTAssertTrue(model.isUpscaling)
+        // Unsinnig große Werte werden nicht übernommen.
+        let before = model.outputSize
+        model.setWidth(ResizeSpec.maximumSide + 1)
+        XCTAssertEqual(model.outputSize, before)
+    }
+
+    func testTypingIsOneUndoStepAndEscapeDiscardsIt() async throws {
+        let model = try await model(width: 400, height: 300)
+        model.beginFieldEdit()
+        for width in [1, 12, 120] { model.setWidth(width) }
+        model.endFieldEdit()
+        model.undo()
+        XCTAssertEqual(model.resize, .original)
+        XCTAssertFalse(model.canUndo)
+
+        model.usePreset(longerSide: 200)
+        model.beginFieldEdit()
+        model.setWidth(5)
+        model.setWidth(50)
+        model.cancelFieldEdit()
+        XCTAssertEqual(model.resize, .longerSide(200))
+        XCTAssertFalse(model.isEditingField)
+        // Ohne Eingabe darf Esc nichts zurücknehmen.
+        model.beginFieldEdit()
+        model.cancelFieldEdit()
+        XCTAssertEqual(model.resize, .longerSide(200))
+    }
+
+    func testPresetDuringTypingIsItsOwnStep() async throws {
+        let model = try await model(width: 400, height: 300)
+        model.beginFieldEdit()
+        model.setWidth(120)
+        model.usePreset(longerSide: 200)
+        model.undo()
+        XCTAssertEqual(model.resize, .width(120))
+        model.undo()
+        XCTAssertEqual(model.resize, .original)
+    }
+
+    func testLastPresetIsRememberedButNeverUpscales() async throws {
+        let first = try await model(width: 400, height: 300)
+        first.usePreset(longerSide: 200)
+        let second = try await model(width: 1000, height: 500)
+        XCTAssertEqual(second.outputSize, PixelSize(width: 200, height: 100))
+        let small = try await model(width: 100, height: 50)
+        XCTAssertEqual(small.resize, .original)
+        second.useOriginalSize()
+        let third = try await model(width: 1000, height: 500)
+        XCTAssertEqual(third.resize, .original)
+    }
+
+    func testCustomPresetsSurviveRestart() async throws {
+        let model = try await model(width: 400, height: 300)
+        model.save(SizePreset(name: "Blog", longerSide: 300, format: .jpeg, quality: 0.5))
+        model.save(SizePreset(name: "Blog", longerSide: 200, format: .heic, quality: 0.7))
+        model.save(SizePreset(name: "Shop", longerSide: 100, format: .png, quality: 1))
+        model.use(model.customPresets[0])
+        XCTAssertEqual(model.outputSize?.longerSide, 200)
+        XCTAssertEqual(model.exportOptions.format, .heic)
+        XCTAssertEqual(model.exportOptions.quality, 0.7)
+
+        let restarted = makeModel()
+        XCTAssertEqual(restarted.customPresets.map(\.name), ["Blog", "Shop"])
+        restarted.delete(restarted.customPresets[0])
+        XCTAssertEqual(makeModel().customPresets.map(\.name), ["Shop"])
     }
 
     func testInfoPlistDeclaresAllReadableTypes() throws {
