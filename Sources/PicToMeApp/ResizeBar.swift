@@ -204,7 +204,7 @@ private struct PresetSheet: View {
             HStack {
                 Spacer()
                 Button(loc("Abbrechen", "Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button(loc("Sichern", "Save")) {
+                Button(loc("Speichern", "Save")) {
                     guard let sideValue else { return }
                     let preset = SizePreset(name: trimmedName, longerSide: sideValue, format: format, quality: quality)
                     model.save(preset)
@@ -219,8 +219,8 @@ private struct PresetSheet: View {
         .frame(width: 380)
         .onAppear {
             side = model.outputSize.map { String($0.longerSide) } ?? ""
-            format = model.exportOptions.format
-            quality = model.exportOptions.quality
+            format = model.settings.options.format
+            quality = model.settings.options.quality
         }
     }
 }

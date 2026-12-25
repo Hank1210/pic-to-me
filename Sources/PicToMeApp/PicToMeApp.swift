@@ -11,14 +11,30 @@ struct PicToMeApp: App {
         }
         .defaultSize(width: 960, height: 680)
         .commands {
-            CommandGroup(replacing: .newItem) {
-                Button(loc("Öffnen …", "Open…")) { delegate.model.showOpenPanel() }
-                    .keyboardShortcut("o")
-            }
+            CommandGroup(replacing: .newItem) { FileCommands(model: delegate.model) }
             CommandGroup(replacing: .undoRedo) { UndoCommands(model: delegate.model) }
             CommandGroup(replacing: .pasteboard) { PasteboardCommands(model: delegate.model) }
             CommandMenu(loc("Bild", "Image")) { ImageCommands(model: delegate.model) }
         }
+
+        Settings {
+            SettingsView(model: delegate.model, settings: delegate.model.settings)
+        }
+    }
+}
+
+private struct FileCommands: View {
+    let model: ImageModel
+
+    var body: some View {
+        Button(loc("Öffnen …", "Open…")) { model.showOpenPanel() }.keyboardShortcut("o")
+        Divider()
+        Group {
+            Button(loc("Kopie speichern", "Save Copy")) { Task { await model.saveCopy() } }.keyboardShortcut("s")
+            Button(loc("Speichern unter …", "Save As…")) { Task { await model.saveAs() } }
+                .keyboardShortcut("s", modifiers: [.command, .shift])
+        }
+        .disabled(model.image == nil || model.isSaving)
     }
 }
 

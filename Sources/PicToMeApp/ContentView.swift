@@ -14,19 +14,28 @@ struct ContentView: View {
                     CropCanvas(model: model, image: image)
                     Divider()
                     ResizeBar(model: model)
+                    ExportBar(model: model, settings: model.settings)
                 }
             } else {
                 EmptyState(isDropTarget: isDropTarget) { model.showOpenPanel() }
             }
-            if model.isLoading { ProgressView() }
+            if model.isLoading || model.isSaving { ProgressView() }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .frame(minWidth: 820, minHeight: 480)
+        .frame(minWidth: 820, minHeight: 520)
         .overlay {
             if isDropTarget, model.loaded != nil {
                 Rectangle().strokeBorder(Color.accentColor, lineWidth: 4)
             }
         }
+        .overlay(alignment: .bottom) {
+            if let file = model.savedFile {
+                SavedToast(file: file) { model.savedFile = nil }
+                    .padding(.bottom, 100)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: model.savedFile)
         .contentShape(Rectangle())
         .onDrop(of: ImageDrop.types, isTargeted: $isDropTarget) { ImageDrop.handle($0, model: model) }
         .navigationTitle(model.title)

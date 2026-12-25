@@ -11,8 +11,18 @@ final class ImageModel {
     private(set) var image: CGImage?
     /// Quelldatei; `nil` bei eingefügten Bildern.
     private(set) var sourceURL: URL?
+    /// Kennung des geöffneten Bildes, damit die Größenanzeige Bilder unterscheiden kann.
+    private(set) var imageID = 0
     private(set) var isLoading = false
     var message: String?
+
+    /// Voraussichtliche Dateigröße; `nil`, solange sie berechnet wird.
+    var estimatedBytes: Int?
+    var isSaving = false
+    var savedFile: SavedFile?
+    let settings: ExportSettings
+    @ObservationIgnored let folders: FolderAccess
+    @ObservationIgnored let worker = ExportWorker()
 
     /// Zuschnitt-Rahmen in Pixeln von `image`, noch nicht übernommen.
     private(set) var cropFrame = CGRect.zero
@@ -31,8 +41,6 @@ final class ImageModel {
     private(set) var resize = ResizeSpec.original
     private(set) var locksProportions = true
     private(set) var customPresets: [SizePreset] = []
-    /// Format und Qualität für den Export; eigene Presets setzen sie mit.
-    private(set) var exportOptions = ExportOptions()
     /// `true`, solange ein Zahlenfeld den Fokus hat. Enter und Esc gelten dann dem Feld, nicht dem Zuschnitt.
     private(set) var isEditingField = false
     /// Alle Eingaben während eines Feldbesuchs zählen als ein Schritt für Rückgängig.
@@ -51,8 +59,10 @@ final class ImageModel {
         static let presets = "customPresets"
     }
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, askForFolder: @escaping FolderAccess.Ask = FolderAccess.askWithPanel) {
         self.defaults = defaults
+        settings = ExportSettings(defaults: defaults)
+        folders = FolderAccess(defaults: defaults, ask: askForFolder)
         if let data = defaults.data(forKey: Key.presets) {
             customPresets = (try? JSONDecoder().decode([SizePreset].self, from: data)) ?? []
         }
@@ -196,8 +206,8 @@ final class ImageModel {
 
     func use(_ preset: SizePreset) {
         guard image != nil else { return }
-        exportOptions.format = preset.format
-        exportOptions.quality = preset.quality
+        settings.options.format = preset.format
+        settings.options.quality = preset.quality
         usePreset(longerSide: preset.longerSide)
     }
 
@@ -361,6 +371,8 @@ final class ImageModel {
         switch result {
         case .success(let result):
             loaded = result
+            imageID = current
+            savedFile = nil
             image = result.image
             sourceURL = url
             edit = ImageEdit()

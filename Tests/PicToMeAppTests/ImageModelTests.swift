@@ -295,8 +295,8 @@ final class ImageModelTests: XCTestCase {
         model.save(SizePreset(name: "Shop", longerSide: 100, format: .png, quality: 1))
         model.use(model.customPresets[0])
         XCTAssertEqual(model.outputSize?.longerSide, 200)
-        XCTAssertEqual(model.exportOptions.format, .heic)
-        XCTAssertEqual(model.exportOptions.quality, 0.7)
+        XCTAssertEqual(model.settings.options.format, .heic)
+        XCTAssertEqual(model.settings.options.quality, 0.7)
 
         let restarted = makeModel()
         XCTAssertEqual(restarted.customPresets.map(\.name), ["Blog", "Shop"])
