@@ -17,6 +17,7 @@ mkdir -p "$APP/Contents/MacOS"
 mkdir -p "$APP/Contents/Resources/de.lproj" "$APP/Contents/Resources/en.lproj"
 cp "$(swift build -c release "${ARCHS[@]}" --show-bin-path)/PicToMeApp" "$APP/Contents/MacOS/PicToMeApp"
 cp Support/PicToMe-Info.plist "$APP/Contents/Info.plist"
+cp Support/en.lproj/ServicesMenu.strings "$APP/Contents/Resources/en.lproj/"
 xattr -cr "$APP"
 # Die Berechtigungen enthalten bewusst keinen Netzwerkzugriff.
 codesign --force --sign - --entitlements Support/PicToMe.entitlements "$APP"

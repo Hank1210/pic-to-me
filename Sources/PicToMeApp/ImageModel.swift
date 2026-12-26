@@ -352,22 +352,30 @@ final class ImageModel {
         await openBatch(urls)
     }
 
-    /// Nimmt die Dateien in den Batch-Modus auf, auch eine einzelne.
-    func openBatch(_ urls: [URL], mode: BatchMode? = nil) async {
+    static let noImagesMessage = loc("Darin ist kein Bild, das Pic to me öffnen kann.",
+                                     "This does not contain an image Pic to me can open.")
+
+    /// Sucht die Bilder im Hintergrund; ein Ordner im Netz oder mit tausenden Dateien braucht einen Moment.
+    static func collect(_ urls: [URL]) async -> ImageFiles.Selection {
+        await Task.detached(priority: .userInitiated) {
+            let scopes = urls.filter { $0.startAccessingSecurityScopedResource() }
+            defer { scopes.forEach { $0.stopAccessingSecurityScopedResource() } }
+            return ImageFiles.collect(urls)
+        }.value
+    }
+
+    /// Nimmt die Dateien in den Batch-Modus auf, auch eine einzelne. `replacesList` beginnt eine neue Liste, statt
+    /// eine offene zu ergänzen.
+    func openBatch(_ urls: [URL], mode: BatchMode? = nil, replacesList: Bool = false) async {
         guard batch?.isRunning != true else {
             message = loc("Bitte warte, bis die laufenden Bilder fertig sind.",
                           "Please wait until the current images are finished.")
             return
         }
-        // Ein Ordner im Netz oder mit tausenden Dateien braucht einen Moment.
-        let selection = await Task.detached(priority: .userInitiated) {
-            let scopes = urls.filter { $0.startAccessingSecurityScopedResource() }
-            defer { scopes.forEach { $0.stopAccessingSecurityScopedResource() } }
-            return ImageFiles.collect(urls)
-        }.value
+        let selection = await Self.collect(urls)
+        if !selection.images.isEmpty, replacesList, batch?.isRunning != true { closeBatch() }
         if selection.images.isEmpty {
-            message = loc("Darin ist kein Bild, das Pic to me öffnen kann.",
-                          "This does not contain an image Pic to me can open.")
+            message = Self.noImagesMessage
         } else if let batch {
             batch.add(selection, roots: urls)
             if let mode { batch.use(mode) }

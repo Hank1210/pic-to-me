@@ -75,6 +75,8 @@ final class FolderAccess {
     }
 
     static func askWithPanel(suggestion: URL?, message: String) -> URL? {
+        // Bei einem Dienst ist noch der Finder vorn; der Dialog läge sonst dahinter.
+        NSApp.activate()
         let panel = NSOpenPanel()
         panel.canChooseFiles = false
         panel.canChooseDirectories = true

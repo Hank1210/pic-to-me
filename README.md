@@ -8,7 +8,16 @@ Sister app of [Scan to me](https://github.com/Hank1210/scan-to-me) and [PDF to m
 
 > **Status:** in early development. Single images can be opened, cropped, rotated, resized
 > and saved as JPG, PNG or HEIC. Several images can be resized and renamed together.
-> Finder quick actions are not built yet.
+
+## Finder
+
+Right-click images or folders in the Finder and look under "Services":
+
+- **Resize with Pic to me** saves copies in the last used size, without opening a window.
+- **Rename with Pic to me** opens the rename list with the selected files.
+
+The entries appear once the app is in your Applications folder and has been opened. If they are missing, turn them on in
+System Settings › Keyboard › Keyboard Shortcuts › Services.
 
 ## Building
 
