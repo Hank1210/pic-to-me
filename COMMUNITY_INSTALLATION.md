@@ -24,11 +24,22 @@ Voraussetzung: ein Mac mit macOS 14 oder neuer, mit Apple Silicon oder Intel.
 
 1. Entpacken Sie die ZIP-Datei.
 2. Ziehen Sie „Pic to me“ in den Ordner „Programme“.
-3. Öffnen Sie die App mit einem Doppelklick. macOS meldet, dass es die App nicht überprüfen kann. Klicken Sie auf
-   „Fertig“ bzw. „OK“.
-4. Öffnen Sie „Systemeinstellungen → Datenschutz & Sicherheit“. Unten steht ein Hinweis zu „Pic to me“. Klicken Sie
-   auf „Dennoch öffnen“ und bestätigen Sie mit Ihrem Passwort oder Touch ID.
-5. Bestätigen Sie im nächsten Dialog mit „Öffnen“.
+3. Öffnen Sie die App mit einem Doppelklick. macOS blockiert sie beim ersten Mal; der nächste Abschnitt hilft weiter.
+
+## Wenn macOS die App nicht öffnet
+
+Beim ersten Öffnen erscheint meist diese Meldung:
+
+> Apple konnte nicht überprüfen, ob „Pic to me“ frei von Schadsoftware ist, die deinen Mac beschädigen oder deine
+> Privatsphäre verletzen kann.
+
+Das bedeutet nicht, dass Schadsoftware gefunden wurde. Apple hat die App nur nicht geprüft, weil sie nicht notarisiert
+ist. So öffnen Sie sie trotzdem:
+
+1. Klicken Sie in der Meldung auf „Fertig“, nicht auf „In den Papierkorb legen“.
+2. Öffnen Sie „Systemeinstellungen → Datenschutz & Sicherheit“ und scrollen Sie nach unten zu „Sicherheit“.
+3. Klicken Sie neben dem Hinweis zu „Pic to me“ auf „Dennoch öffnen“ und bestätigen Sie mit Ihrem Passwort oder Touch ID.
+4. Falls die Meldung noch einmal erscheint, klicken Sie dort auf „Dennoch öffnen“.
 
 Unter macOS 14 geht es auch kürzer: Klicken Sie in „Programme“ mit der rechten Maustaste auf „Pic to me“, wählen Sie
 „Öffnen“ und bestätigen Sie erneut mit „Öffnen“.
@@ -54,7 +65,7 @@ Es gibt keine automatische Aktualisierung. Neue Versionen erscheinen auf GitHub 
 1. Beenden Sie Pic to me mit ⌘Q.
 2. Prüfen und entpacken Sie die neue Version wie oben beschrieben.
 3. Ziehen Sie „Pic to me“ in „Programme“ und ersetzen Sie die alte App.
-4. macOS kann die Freigabe aus „Installieren“ erneut verlangen, weil jede Community-Ausgabe neu signiert ist. Aus
+4. macOS kann die Freigabe aus „Wenn macOS die App nicht öffnet“ erneut verlangen, weil jede Community-Ausgabe neu signiert ist. Aus
    demselben Grund fragt die App eventuell noch einmal nach Ihren Ordnern.
 
 ## Entfernen
