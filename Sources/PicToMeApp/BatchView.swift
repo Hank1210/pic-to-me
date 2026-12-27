@@ -37,17 +37,7 @@ struct BatchView: View {
             }
             exportRow(plan)
         }
-        .task(id: batch.items.count) { await batch.loadPreviews() }
-        // Ändert sich der Zielordner oder war die App im Hintergrund, können andere Namen belegt sein.
-        .onChange(of: batch.settings.location) { batch.refreshListings() }
-        .onChange(of: batch.settings.fixedFolder) { batch.refreshListings() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            if !batch.isRunning { batch.refreshListings() }
-        }
-        .alert(batch.message ?? "", isPresented: Binding(get: { batch.message != nil },
-                                                        set: { if !$0 { batch.message = nil } })) {
-            Button("OK") {}
-        }
+        .modifier(BatchUpdates(batch: batch))
     }
 
     private var header: some View {
@@ -146,37 +136,14 @@ struct BatchView: View {
     }
 
     private func startButton(_ count: Int) -> some View {
-        Button(startTitle(count)) {
+        Button(batch.startTitle(count)) {
             // Beendet die Eingabe, damit ⌘Z danach der Umbenennung gilt und nicht dem Text.
             NSApp.keyWindow?.makeFirstResponder(nil)
             batch.start()
         }
         .fixedSize()
         .buttonStyle(.borderedProminent)
-        .help(startHelp)
-    }
-
-    private func startTitle(_ count: Int) -> String {
-        if count == 0 { return batch.movesOriginals ? loc("Nichts zu ändern", "Nothing to Change") : loc("Fertig", "Done") }
-        let images = imageCount(count)
-        return switch batch.mode {
-        case .rename where batch.movesOriginals: loc("\(images) umbenennen", "Rename \(images)")
-        case .rename: loc("\(images) kopieren", "Copy \(images)")
-        default: loc("\(images) speichern", "Save \(images)")
-        }
-    }
-
-    private var startHelp: String {
-        switch batch.mode {
-        case .rename where batch.movesOriginals:
-            loc("Dateien umbenennen (⌘↩); mit ⌘Z zurücknehmen", "Rename the files (⌘↩); undo with ⌘Z")
-        case .rename: loc("Umbenannte Kopien anlegen (⌘↩); die Originale bleiben unverändert",
-                          "Create renamed copies (⌘↩); the originals stay unchanged")
-        case .both: loc("Als Kopien mit neuem Namen speichern (⌘↩); die Originale bleiben unverändert",
-                        "Save as copies with new names (⌘↩); the originals stay unchanged")
-        case .resize: loc("Als Kopien speichern (⌘S); die Originale bleiben unverändert",
-                          "Save as copies (⌘S); the originals stay unchanged")
-        }
+        .help(batch.startHelp)
     }
 
     @ViewBuilder private var destinationPicker: some View {
@@ -232,12 +199,58 @@ struct BatchView: View {
     }
 }
 
+/// Was die Liste nebenbei braucht: Vorschaubilder, aktuelle Ordnerinhalte und Meldungen.
+struct BatchUpdates: ViewModifier {
+    let batch: BatchModel
+
+    func body(content: Content) -> some View {
+        content
+            .task(id: batch.items.count) { await batch.loadPreviews() }
+            // Ändert sich der Zielordner oder war die App im Hintergrund, können andere Namen belegt sein.
+            .onChange(of: batch.settings.location) { batch.refreshListings() }
+            .onChange(of: batch.settings.fixedFolder) { batch.refreshListings() }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                if !batch.isRunning { batch.refreshListings() }
+            }
+            .alert(batch.message ?? "", isPresented: Binding(get: { batch.message != nil },
+                                                            set: { if !$0 { batch.message = nil } })) {
+                Button("OK") {}
+            }
+    }
+}
+
+/// Beschriftung der Hauptaktion.
+extension BatchModel {
+    func startTitle(_ count: Int) -> String {
+        if count == 0 { return movesOriginals ? loc("Nichts zu ändern", "Nothing to Change") : loc("Fertig", "Done") }
+        let images = imageCount(count)
+        return switch mode {
+        case .rename where movesOriginals: loc("\(images) umbenennen", "Rename \(images)")
+        case .rename: loc("\(images) kopieren", "Copy \(images)")
+        default: loc("\(images) speichern", "Save \(images)")
+        }
+    }
+
+    var startHelp: String {
+        switch mode {
+        case .rename where movesOriginals:
+            loc("Dateien umbenennen (⌘↩); mit ⌘Z zurücknehmen", "Rename the files (⌘↩); undo with ⌘Z")
+        case .rename: loc("Umbenannte Kopien anlegen (⌘↩); die Originale bleiben unverändert",
+                          "Create renamed copies (⌘↩); the originals stay unchanged")
+        case .both: loc("Als Kopien mit neuem Namen speichern (⌘↩); die Originale bleiben unverändert",
+                        "Save as copies with new names (⌘↩); the originals stay unchanged")
+        case .resize: loc("Als Kopien speichern (⌘S); die Originale bleiben unverändert",
+                          "Save as copies (⌘S); the originals stay unchanged")
+        }
+    }
+}
+
 /// „1 Bild“, „2 Bilder“.
 func imageCount(_ count: Int) -> String {
     count == 1 ? loc("1 Bild", "1 image") : loc("\(count) Bilder", "\(count) images")
 }
 
-private struct BatchRow: View {
+struct BatchRow: View {
     let item: BatchItem
     let output: PixelSize?
     /// Neuer Name; `nil`, wenn nur skaliert wird.

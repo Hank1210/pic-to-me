@@ -6,6 +6,8 @@ import SwiftUI
 struct CropCanvas: View {
     let model: ImageModel
     let image: CGImage
+    /// Leichter Schatten unter dem Bild, im neuen Design.
+    var hasShadow = false
     @Environment(\.displayScale) private var displayScale
 
     /// Rand um das Bild; darin liegen die äußere Hälfte der Griffe und die Größenanzeige.
@@ -19,6 +21,7 @@ struct CropCanvas: View {
                     .resizable()
                     .interpolation(.high)
                     .frame(width: shown.width, height: shown.height)
+                    .shadow(color: .black.opacity(hasShadow ? 0.25 : 0), radius: 6, y: 2)
                     .offset(x: shown.minX, y: shown.minY)
                 if !model.isResizingOnly {
                     CropOverlay(model: model, imageRect: shown, scale: shown.width / CGFloat(image.width))

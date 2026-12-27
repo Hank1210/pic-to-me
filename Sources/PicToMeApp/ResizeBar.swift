@@ -6,6 +6,10 @@ struct ResizeBar: View {
     let model: ImageModel
     @State private var showsPresetSheet = false
 
+    static var upscalingWarning: String {
+        loc("Größer als das Original: Das Bild wird unscharf.", "Larger than the original: the image will look soft.")
+    }
+
     var body: some View {
         HStack(spacing: 8) {
             NumberField(loc("Breite", "Width"), prefix: loc("B", "W"), value: model.outputSize.map { Double($0.width) },
@@ -21,8 +25,8 @@ struct ResizeBar: View {
             if model.isUpscaling {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
-                    .help(upscalingWarning)
-                    .accessibilityLabel(upscalingWarning)
+                    .help(Self.upscalingWarning)
+                    .accessibilityLabel(Self.upscalingWarning)
             }
 
             Spacer(minLength: 0)
@@ -30,15 +34,11 @@ struct ResizeBar: View {
             PresetButtons(selected: selectedSide) { side in
                 if let side { model.usePreset(longerSide: side) } else { model.useOriginalSize() }
             }
-            presetMenu
+            CustomPresetMenu(model: model, showsTitle: false) { showsPresetSheet = true }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .sheet(isPresented: $showsPresetSheet) { PresetSheet(model: model) }
-    }
-
-    private var upscalingWarning: String {
-        loc("Größer als das Original: Das Bild wird unscharf.", "Larger than the original: the image will look soft.")
     }
 
     private var lockButton: some View {
@@ -54,13 +54,27 @@ struct ResizeBar: View {
         .help(title)
     }
 
-    private var presetMenu: some View {
+    private var selectedSide: Int? { model.selectedSide }
+}
+
+extension ImageModel {
+    /// Gewählte feste Größe; `nil` bei jeder anderen Zielgröße.
+    var selectedSide: Int? { if case .longerSide(let side) = resize { side } else { nil } }
+}
+
+/// Eigene Presets verwenden, anlegen und löschen.
+struct CustomPresetMenu: View {
+    let model: ImageModel
+    let showsTitle: Bool
+    let create: () -> Void
+
+    var body: some View {
         Menu {
             ForEach(model.customPresets) { preset in
                 Button { model.use(preset) } label: { Text(verbatim: preset.summary) }
             }
             if !model.customPresets.isEmpty { Divider() }
-            Button(loc("Eigenes Preset anlegen …", "New Preset…")) { showsPresetSheet = true }
+            Button(loc("Eigenes Preset anlegen …", "New Preset…"), action: create)
             if !model.customPresets.isEmpty {
                 Menu(loc("Preset löschen", "Delete Preset")) {
                     ForEach(model.customPresets) { preset in
@@ -69,13 +83,15 @@ struct ResizeBar: View {
                 }
             }
         } label: {
-            Label(loc("Eigene Presets", "Custom presets"), systemImage: "star").labelStyle(.iconOnly)
+            if showsTitle {
+                Text(loc("Eigene Presets", "Custom presets"))
+            } else {
+                Label(loc("Eigene Presets", "Custom presets"), systemImage: "star").labelStyle(.iconOnly)
+            }
         }
         .fixedSize()
         .help(loc("Eigene Presets", "Custom presets"))
     }
-
-    private var selectedSide: Int? { if case .longerSide(let side) = model.resize { side } else { nil } }
 }
 
 extension SizePreset {
@@ -97,7 +113,7 @@ extension ExportFormat {
 }
 
 /// Zahlenfeld, das jede gültige Eingabe sofort übernimmt. Enter beendet die Eingabe, Esc verwirft sie.
-private struct NumberField: View {
+struct NumberField: View {
     let title: String
     let prefix: String?
     let suffix: String?
@@ -170,7 +186,7 @@ private struct NumberField: View {
 }
 
 /// Legt ein eigenes Preset an, ausgehend von der aktuellen Zielgröße.
-private struct PresetSheet: View {
+struct PresetSheet: View {
     let model: ImageModel
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
