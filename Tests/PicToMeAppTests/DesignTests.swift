@@ -1,0 +1,216 @@
+import AppKit
+import ImageEngine
+import SwiftUI
+import XCTest
+@testable import PicToMeApp
+
+/// Das neue Fenster-Gerüst: Schalter, gemerkte Bereiche und Vorschaubilder.
+@MainActor
+final class DesignTests: XCTestCase {
+    private let suite = "PicToMeDesignTests"
+    private var defaults: UserDefaults!
+    private var before = AppLanguage.en
+
+    override func setUp() async throws {
+        before = Localization.current
+        defaults = UserDefaults(suiteName: suite)
+        defaults.removePersistentDomain(forName: suite)
+    }
+
+    override func tearDown() async throws {
+        defaults.removePersistentDomain(forName: suite)
+        Localization.current = before
+    }
+
+    func testNewDesignIsOffByDefault() {
+        let shell = ToMeShellState(defaults: defaults)
+        XCTAssertFalse(shell.usesNewDesign)
+        XCTAssertFalse(shell.showsSidebar)
+        XCTAssertTrue(shell.showsInspector)
+    }
+
+    func testLaunchArgumentTurnsNewDesignOn() {
+        // Startparameter kommen als Text an.
+        defaults.set("YES", forKey: "toMeNewDesign")
+        XCTAssertTrue(ToMeShellState(defaults: defaults).usesNewDesign)
+    }
+
+    func testRemembersChoices() {
+        let shell = ToMeShellState(defaults: defaults)
+        shell.usesNewDesign = true
+        shell.showsSidebar = true
+        shell.showsInspector = false
+        let next = ToMeShellState(defaults: defaults)
+        XCTAssertTrue(next.usesNewDesign)
+        XCTAssertTrue(next.showsSidebar)
+        XCTAssertFalse(next.showsInspector)
+    }
+
+    /// Schreibt das Fenster nach build/design-preview: hell und dunkel, Deutsch und Englisch, leer und mit Bild.
+    func testRendersPreviews() async throws {
+        for language in AppLanguage.allCases {
+            for hasImage in [false, true] {
+                let model = ImageModel(defaults: defaults)
+                model.language = language
+                if hasImage { await model.open(try example()) }
+                for (name, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+                    let picture = try render(DesignView(model: model, shell: ToMeShellState(defaults: defaults)), appearance)
+                    let file = "\(language.rawValue)-\(name)-\(hasImage ? "image" : "empty")"
+                    try save(picture, file)
+                    XCTAssertEqual(picture.size, ToMeTokens.defaultWindow, file)
+                }
+            }
+        }
+    }
+
+    /// Im kleinsten Fenster darf nichts aus der Toolbar ins Überlaufmenü rutschen, auch bei langem Dateinamen.
+    func testToolbarFitsSmallestWindow() async throws {
+        let file = FileManager.default.temporaryDirectory
+            .appendingPathComponent("Ein sehr langer Dateiname aus dem Urlaub \(UUID().uuidString).png")
+        try example().write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        for language in AppLanguage.allCases {
+            let model = ImageModel(defaults: defaults)
+            model.language = language
+            await model.open([file])
+            for showsInspector in [false, true] {
+                let shell = ToMeShellState(defaults: defaults)
+                shell.showsInspector = showsInspector
+                shell.showsSidebar = true
+                let name = "\(language.rawValue)-smallest-\(showsInspector ? "inspector" : "plain")"
+                let picture = try render(DesignView(model: model, shell: shell), .aqua, ToMeTokens.minimumWindow) { window in
+                    let toolbar = try XCTUnwrap(window.toolbar)
+                    // Trennlinie und Abstände haben keine eigene Ansicht.
+                    let hidden = toolbar.items.filter { item in item.view != nil && toolbar.visibleItems?.contains(item) != true }
+                    XCTAssertEqual(hidden.map(\.label), [], name)
+                    let control = try XCTUnwrap(Self.segments(in: window.contentView?.superview), name)
+                    XCTAssertEqual(control.segmentCount, 4)
+                    XCTAssertGreaterThanOrEqual(control.frame.width, control.fittingSize.width, name)
+                }
+                try save(picture, name)
+            }
+        }
+    }
+
+    /// Der Segment-Schalter folgt dem Modell, auch bei Bildern ohne Datei.
+    func testTaskSwitchFollowsTheModel() async throws {
+        let model = ImageModel(defaults: defaults)
+        await model.open(try example())
+        let view = DesignView(model: model, shell: ToMeShellState(defaults: defaults))
+        for (task, index) in [(ImageTask.crop, 0), (.resize, 1)] {
+            await model.use(task)
+            let picture = try render(view, .aqua) { window in
+                let control = try XCTUnwrap(Self.segments(in: window.contentView?.superview))
+                XCTAssertEqual(control.selectedSegment, index)
+                XCTAssertEqual((0..<4).map { control.isEnabled(forSegment: $0) }, [true, true, false, false])
+            }
+            if task == .resize { try save(picture, "pasted-resize") }
+        }
+    }
+
+    /// Liste mit vielen Bildern in allen drei Aufgaben, im kleinsten und im üblichen Fenster.
+    func testRendersLists() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let data = try example()
+        for number in 1...12 { try data.write(to: folder.appendingPathComponent("Urlaub am Meer \(number).png")) }
+        for language in AppLanguage.allCases {
+            for task in [ImageTask.resize, .rename, .both] {
+                let model = ImageModel(defaults: defaults, historyFile: folder.appendingPathComponent("verlauf.json"))
+                model.language = language
+                await model.use(task)
+                await model.open([folder])
+                await model.batch?.loadPreviews()
+                model.batch?.rename.rules.pattern = loc("strand-{datum}-{nr}", "beach-{date}-{nr}")
+                for (name, size) in [("list", ToMeTokens.defaultWindow), ("smallest", ToMeTokens.minimumWindow)] {
+                    let shell = ToMeShellState(defaults: defaults)
+                    shell.showsSidebar = name == "smallest"
+                    let file = "\(language.rawValue)-\(name)-\(task)"
+                    let picture = try render(DesignView(model: model, shell: shell), .aqua, size) { window in
+                        let toolbar = try XCTUnwrap(window.toolbar)
+                        let hidden = toolbar.items.filter { $0.view != nil && toolbar.visibleItems?.contains($0) != true }
+                        XCTAssertEqual(hidden.count, 0, file)
+                    }
+                    try save(picture, file)
+                }
+            }
+        }
+    }
+
+    /// Der Inspektor einzeln: Im ganzen Fenster zeichnet macOS die rechte Spalte nicht in das Vorschaubild.
+    func testRendersInspector() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let data = try example()
+        for number in 1...2 { try data.write(to: folder.appendingPathComponent("Urlaub am Meer \(number).png")) }
+        for language in AppLanguage.allCases {
+            for task in [nil, ImageTask.resize, .rename] {
+                let model = ImageModel(defaults: defaults, historyFile: folder.appendingPathComponent("verlauf.json"))
+                model.language = language
+                if let task {
+                    await model.use(task)
+                    await model.open([folder])
+                } else {
+                    await model.open(data)
+                }
+                for (name, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+                    let view = DesignInspector(model: model, plan: task == .rename ? model.batch?.plan : nil)
+                    let width = ToMeTokens.inspectorWidth.lowerBound
+                    let picture = try render(view, appearance, CGSize(width: width, height: 1000))
+                    let file = "\(language.rawValue)-inspector-\(task.map { "\($0)" } ?? "image")-\(name)"
+                    try save(picture, file)
+                    XCTAssertEqual(picture.size.width, width, file)
+                }
+            }
+        }
+    }
+
+    private static func segments(in view: NSView?) -> NSSegmentedControl? {
+        guard let view else { return nil }
+        // Das Seitenverhältnis ist ebenfalls ein Segment-Schalter, hat aber sechs Segmente.
+        if let control = view as? NSSegmentedControl, control.segmentCount == 4 { return control }
+        return view.subviews.lazy.compactMap { segments(in: $0) }.first
+    }
+
+    private func save(_ picture: NSBitmapImageRep, _ name: String) throws {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../build.noindex/design-preview", isDirectory: true).standardizedFileURL
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try XCTUnwrap(picture.representation(using: .png, properties: [:]))
+            .write(to: folder.appendingPathComponent("\(name).png"))
+    }
+
+    /// Zeichnet in ein Fenster, das nie erscheint: `ImageRenderer` kann Seitenleiste, Inspektor und Toolbar nicht abbilden.
+    private func render(_ view: some View, _ appearance: NSAppearance.Name,
+                        _ size: CGSize = ToMeTokens.defaultWindow,
+                        check: (NSWindow) throws -> Void = { _ in }) throws -> NSBitmapImageRep {
+        let window = NSWindow(contentRect: CGRect(origin: .zero, size: size),
+                              styleMask: [.titled, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: appearance)
+        window.contentViewController = NSHostingController(rootView: view)
+        window.setFrame(CGRect(origin: .zero, size: size), display: false)
+        defer { window.close() }
+        // SwiftUI baut Toolbar und Spalten erst in den nächsten Durchläufen auf.
+        RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        let frame = try XCTUnwrap(window.contentView?.superview)
+        frame.layoutSubtreeIfNeeded()
+        try check(window)
+        let picture = try XCTUnwrap(frame.bitmapImageRepForCachingDisplay(in: frame.bounds))
+        frame.cacheDisplay(in: frame.bounds, to: picture)
+        return picture
+    }
+
+    /// Erzeugter Farbverlauf als Beispielbild.
+    private func example() throws -> Data {
+        let space = CGColorSpace(name: CGColorSpace.sRGB)!
+        let context = CGContext(data: nil, width: 1800, height: 1200, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        let colors = [CGColor(srgbRed: 0.2, green: 0.4, blue: 0.7, alpha: 1), CGColor(srgbRed: 0.9, green: 0.7, blue: 0.5, alpha: 1)]
+        context.drawLinearGradient(CGGradient(colorsSpace: space, colors: colors as CFArray, locations: nil)!,
+                                   start: .zero, end: CGPoint(x: 1800, y: 1200), options: [])
+        return try ImageExporter.encode(context.makeImage()!, options: ExportOptions(format: .png))
+    }
+}

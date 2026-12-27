@@ -1,0 +1,202 @@
+import ImageEngine
+import RenameEngine
+import SwiftUI
+
+/// Wählt zwischen bisheriger Oberfläche und neuem Design.
+struct MainView: View {
+    let model: ImageModel
+    let shell: ToMeShellState
+
+    var body: some View {
+        if shell.usesNewDesign { DesignView(model: model, shell: shell) } else { ContentView(model: model) }
+    }
+}
+
+/// Neues Design: füllt das gemeinsame Fenster-Gerüst mit den Inhalten von Pic to me.
+struct DesignView: View {
+    @Bindable var model: ImageModel
+    let shell: ToMeShellState
+    @State private var isDropTarget = false
+
+    var body: some View {
+        // Einmal je Durchlauf rechnen; Liste, Inspektor, Hauptaktion und Statusleiste zeigen denselben Stand.
+        let plan = model.batch.flatMap { $0.mode == .resize ? nil : $0.plan }
+        ToMeWindow(state: shell, title: model.title, subtitle: model.sizeText, badge: badge) {
+            List { Section(loc("Zuletzt verwendet", "Recent")) {} }
+        } canvas: {
+            canvas(plan)
+                .overlay {
+                    if isDropTarget { Rectangle().strokeBorder(Color.accentColor, lineWidth: 4) }
+                }
+        } inspector: {
+            DesignInspector(model: model, plan: plan)
+        } status: {
+            DesignStatus(model: model, plan: plan)
+        }
+        .onDrop(of: ImageDrop.types, delegate: ImageDrop(model: model, isTargeted: $isDropTarget))
+        .toolbar { toolbar(plan) }
+        .task(id: model.exportKey) { await model.updateEstimate() }
+        .alert(model.message ?? "", isPresented: Binding(get: { model.message != nil },
+                                                        set: { if !$0 { model.message = nil } })) {
+            Button("OK") {}
+        }
+        // Beim Wechsel der Sprache alles neu aufbauen.
+        .id(model.language)
+    }
+
+    // MARK: Arbeitsfläche
+
+    @ViewBuilder private func canvas(_ plan: RenamePlan?) -> some View {
+        if let batch = model.batch {
+            DesignBatchList(batch: batch, plan: plan)
+        } else if let image = model.image {
+            CropCanvas(model: model, image: image, hasShadow: true)
+                .safeAreaInset(edge: .bottom, spacing: 0) { if !model.isResizingOnly { cropBar } }
+                .background(Color(nsColor: .underPageBackgroundColor))
+        } else {
+            EmptyState(task: model.task, isDropTarget: isDropTarget) { model.showOpenPanel() }
+        }
+    }
+
+    private var cropBar: some View {
+        ToMeFloatingBar {
+            Picker(loc("Seitenverhältnis", "Aspect ratio"),
+                   selection: Binding(get: { model.ratio }, set: { model.select($0) })) {
+                ForEach(AspectRatio.allCases, id: \.self) { ratio in
+                    Text(verbatim: ratio == .free ? loc("Frei", "Free") : ratio.rawValue).tag(ratio)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            icon(loc("Zwischen Hoch- und Querformat wechseln", "Switch between portrait and landscape"),
+                 model.orientation == .portrait ? "rectangle.portrait" : "rectangle") { model.toggleOrientation() }
+                .disabled(!model.canToggleOrientation)
+            icon(model.resetRestoresImage
+                 ? loc("Zuschnitt aufheben und das ganze Bild zeigen (Esc)", "Remove the crop and show the whole image (Esc)")
+                 : loc("Rahmen zurücksetzen (Esc)", "Reset the frame (Esc)"), "arrow.counterclockwise") { model.resetCrop() }
+                .keyboardShortcut(model.isEditingField ? nil : .cancelAction)
+                .disabled(!model.canResetCrop)
+            Button(loc("Zuschneiden", "Crop")) { model.applyCrop() }
+                // Ohne `.defaultAction`, damit nur die Hauptaktion in der Toolbar farbig ist.
+                .keyboardShortcut(model.isEditingField ? nil : KeyboardShortcut(.return, modifiers: []))
+                .help(loc("Zuschnitt übernehmen (Enter)", "Apply the crop (Enter)"))
+                .disabled(!model.canCrop)
+        }
+    }
+
+    private func icon(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Label(title, systemImage: symbol).labelStyle(.iconOnly) }.help(title)
+    }
+
+    // MARK: Toolbar
+
+    @ToolbarContentBuilder private func toolbar(_ plan: RenamePlan?) -> some ToolbarContent {
+        ToolbarItem(placement: .navigation) {
+            icon(loc("Bild oder Liste schließen und neu beginnen (⌘N); die Dateien bleiben unverändert",
+                     "Close the image or list and start over (⌘N); the files stay unchanged"), "xmark.circle") {
+                model.startOver()
+            }
+            .accessibilityLabel(loc("Neu beginnen", "Start Over"))
+            .disabled(!model.canStartOver)
+        }
+        ToolbarItem(placement: .principal) { tasks }
+        if model.image != nil, model.batch == nil {
+            ToolbarItemGroup(placement: .automatic) {
+                icon(loc("Nach links drehen (⌘L)", "Rotate left (⌘L)"), "rotate.left") { model.rotate(.left) }
+                icon(loc("Nach rechts drehen (⌘R)", "Rotate right (⌘R)"), "rotate.right") { model.rotate(.right) }
+            }
+        }
+        ToolbarItemGroup(placement: .primaryAction) {
+            SettingsLink { Label(loc("Einstellungen", "Settings"), systemImage: "gearshape") }
+                .help(loc("Sprache, Format, Dateinamen und Speicherort (⌘,)",
+                          "Language, format, file names and save location (⌘,)"))
+            icon(loc("Inspektor ein- oder ausblenden (⌥⌘I)", "Show or hide the inspector (⌥⌘I)"), "sidebar.trailing") {
+                shell.showsInspector.toggle()
+            }
+        }
+        ToolbarItem(placement: .primaryAction) { mainAction(plan) }
+    }
+
+    private var tasks: some View {
+        let all = ImageTask.allCases
+        return ToMeSegmentedControl(
+            label: loc("Aufgabe", "Task"),
+            segments: all.map { task in
+                .init(title: task.shortTitle, help: model.reasonAgainst(task) ?? "\(task.title): \(task.help)",
+                      isEnabled: model.canUse(task))
+            },
+            selection: all.firstIndex(of: model.task)
+        ) { index in Task { await model.use(all[index]) } }
+    }
+
+    /// Der einzige farbige Knopf im Fenster.
+    @ViewBuilder private func mainAction(_ plan: RenamePlan?) -> some View {
+        if let batch = model.batch {
+            let count = batch.pendingCount(plan)
+            Button(batch.startTitle(count)) {
+                // Beendet die Eingabe, damit ⌘Z danach der Umbenennung gilt und nicht dem Text.
+                NSApp.keyWindow?.makeFirstResponder(nil)
+                batch.start()
+            }
+            .buttonStyle(.borderedProminent)
+            // Beim reinen Skalieren gilt ⌘S aus dem Menü.
+            .keyboardShortcut(plan == nil ? nil : KeyboardShortcut(.return, modifiers: .command))
+            .help(batch.startHelp)
+            .disabled(count == 0 || batch.isRunning
+                      || plan.map { batch.isInspecting || !$0.isExecutable } ?? false)
+        } else {
+            Button(loc("Speichern", "Save")) { Task { await model.saveCopy() } }
+                .buttonStyle(.borderedProminent)
+                .help(loc("Als Kopie speichern (⌘S); das Original bleibt unverändert",
+                          "Save as a copy (⌘S); the original stays unchanged"))
+                .disabled(model.image == nil || model.isSaving)
+        }
+    }
+
+    private var badge: ToMeBadge {
+        ToMeBadge(title: loc("Lokal", "Local"), symbol: "lock",
+                  help: loc("Alles bleibt auf diesem Mac; die App hat keinen Netzwerkzugriff.",
+                            "Everything stays on this Mac; the app has no network access."))
+    }
+}
+
+/// Liste der Bilder; beim Umbenennen mit altem und neuem Namen.
+struct DesignBatchList: View {
+    let batch: BatchModel
+    let plan: RenamePlan?
+    @State private var selection = Set<BatchItem.ID>()
+
+    var body: some View {
+        List(selection: $selection) {
+            ForEach(Array(batch.items.enumerated()), id: \.element.id) { index, item in
+                BatchRow(item: item, output: item.preview.map { batch.outputSize(for: $0.size) },
+                         entry: plan?.entries[index])
+            }
+            .onMove(perform: plan == nil || batch.isRunning ? nil : { batch.move(from: $0, to: $1) })
+        }
+        .listStyle(.inset(alternatesRowBackgrounds: true))
+        .contextMenu(forSelectionType: BatchItem.ID.self) { ids in
+            Button(loc("Aus der Liste entfernen", "Remove from List")) { batch.remove(ids) }
+                .disabled(ids.isEmpty || batch.isRunning)
+        }
+        .onDeleteCommand { batch.remove(selection) }
+        .modifier(BatchUpdates(batch: batch))
+    }
+}
+
+/// Seitenleiste und Inspektor im Menü „Darstellung“. Ohne neues Design leer.
+struct ShellCommands: View {
+    let shell: ToMeShellState
+
+    var body: some View {
+        if shell.usesNewDesign {
+            Button(shell.showsSidebar ? loc("Seitenleiste ausblenden", "Hide Sidebar")
+                                      : loc("Seitenleiste einblenden", "Show Sidebar")) { shell.showsSidebar.toggle() }
+                .keyboardShortcut("s", modifiers: [.command, .control])
+            Button(shell.showsInspector ? loc("Inspektor ausblenden", "Hide Inspector")
+                                        : loc("Inspektor einblenden", "Show Inspector")) { shell.showsInspector.toggle() }
+                .keyboardShortcut("i", modifiers: [.command, .option])
+        }
+    }
+}

@@ -5,10 +5,11 @@ import SwiftUI
 struct SettingsView: View {
     let model: ImageModel
     @Bindable var settings: ExportSettings
+    @Bindable var shell: ToMeShellState
 
     var body: some View {
         Form {
-            Section(loc("Sprache", "Language")) {
+            Section(loc("Allgemein", "General")) {
                 Picker(loc("Sprache der App:", "App language:"), selection: Binding(get: { model.language },
                                                                                   set: { model.language = $0 })) {
                     Text(loc("Wie das System", "Same as system")).tag(AppLanguage?.none)
@@ -18,6 +19,7 @@ struct SettingsView: View {
                          "Windows change right away, the menu bar after you restart the app."))
                     .font(.callout)
                     .foregroundStyle(.secondary)
+                Toggle(loc("Neues Design (Vorschau)", "New design (preview)"), isOn: $shell.usesNewDesign)
             }
             Section(loc("Format", "Format")) {
                 FormatPicker(settings: settings)

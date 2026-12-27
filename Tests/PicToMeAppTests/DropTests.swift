@@ -25,12 +25,14 @@ final class DropTests: XCTestCase {
 
     func testDroppedFileFollowsTheChosenTask() async throws {
         let url = try file("a.png")
-        for task in ImageTask.allCases {
-            let model = try await drop([url as NSURL], choosing: task)
-            XCTAssertEqual(model.task, task)
-            XCTAssertEqual(model.batch?.items.map(\.url.lastPathComponent), task == .crop ? nil : ["a.png"])
-            if task == .crop { XCTAssertEqual(model.sourceURL?.lastPathComponent, "a.png") }
-            XCTAssertTrue(ImageTask.allCases.allSatisfy(model.canUse))
+        for newDesign in [false, true] {
+            for task in ImageTask.allCases {
+                let model = try await drop([url as NSURL], choosing: task, newDesign: newDesign)
+                XCTAssertEqual(model.task, task)
+                XCTAssertEqual(model.batch?.items.map(\.url.lastPathComponent), task == .crop ? nil : ["a.png"])
+                if task == .crop { XCTAssertEqual(model.sourceURL?.lastPathComponent, "a.png") }
+                XCTAssertTrue(ImageTask.allCases.allSatisfy(model.canUse))
+            }
         }
     }
 
@@ -54,13 +56,16 @@ final class DropTests: XCTestCase {
     }
 
     /// Zieht Inhalte in ein Fenster, das nie erscheint, und wartet, bis etwas geöffnet ist.
-    private func drop(_ content: [NSPasteboardWriting], choosing task: ImageTask) async throws -> ImageModel {
+    private func drop(_ content: [NSPasteboardWriting], choosing task: ImageTask,
+                      newDesign: Bool = false) async throws -> ImageModel {
         let model = ImageModel(defaults: defaults, historyFile: folder.appendingPathComponent("verlauf.json"))
+        let shell = ToMeShellState(defaults: defaults)
+        shell.usesNewDesign = newDesign
         await model.use(task)
-        let window = NSWindow(contentRect: CGRect(origin: .zero, size: CGSize(width: 1280, height: 800)),
+        let window = NSWindow(contentRect: CGRect(origin: .zero, size: ToMeTokens.defaultWindow),
                               styleMask: [.titled, .resizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        window.contentViewController = NSHostingController(rootView: ContentView(model: model))
+        window.contentViewController = NSHostingController(rootView: MainView(model: model, shell: shell))
         defer { window.close() }
         try await Task.sleep(for: .milliseconds(300))
 
