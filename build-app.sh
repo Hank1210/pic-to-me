@@ -16,6 +16,8 @@ mkdir -p "$APP/Contents/MacOS"
 # Leere Sprachordner: macOS zeigt Menüs und Dialoge dann in der Sprache des Systems.
 mkdir -p "$APP/Contents/Resources/de.lproj" "$APP/Contents/Resources/en.lproj"
 cp "$(swift build -c release "${ARCHS[@]}" --show-bin-path)/PicToMeApp" "$APP/Contents/MacOS/PicToMeApp"
+# Debug-Informationen entfernen: Sie enthalten die Pfade dieses Rechners und damit den Benutzernamen.
+strip -S "$APP/Contents/MacOS/PicToMeApp"
 cp Support/PicToMe-Info.plist "$APP/Contents/Info.plist"
 cp Support/en.lproj/ServicesMenu.strings "$APP/Contents/Resources/en.lproj/"
 
