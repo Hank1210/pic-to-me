@@ -22,7 +22,12 @@ struct DesignView: View {
         // Einmal je Durchlauf rechnen; Liste, Inspektor, Hauptaktion und Statusleiste zeigen denselben Stand.
         let plan = model.batch.flatMap { $0.mode == .resize ? nil : $0.plan }
         ToMeWindow(state: shell, title: model.title, subtitle: model.sizeText, badge: badge) {
-            List { Section(loc("Zuletzt verwendet", "Recent")) {} }
+            ToMeRecentList(recents: shell.recents, title: loc("Zuletzt verwendet", "Recent"),
+                           emptyText: loc("Noch keine Bilder", "No images yet"),
+                           clearTitle: loc("Liste leeren", "Clear List"), symbol: "photo") { url in
+                // Ein Klick auf das geöffnete Bild würde es neu laden und die Bearbeitung verwerfen.
+                if url.standardizedFileURL != openedFile?.standardizedFileURL { Task { await model.open([url]) } }
+            }
         } canvas: {
             canvas(plan)
                 .overlay {
@@ -35,6 +40,8 @@ struct DesignView: View {
         }
         .onDrop(of: ImageDrop.types, delegate: ImageDrop(model: model, isTargeted: $isDropTarget))
         .toolbar { toolbar(plan) }
+        .onAppear { shell.recents.reload() }
+        .onChange(of: openedFile, initial: true) { if let openedFile { shell.recents.note(openedFile) } }
         .task(id: model.exportKey) { await model.updateEstimate() }
         .alert(model.message ?? "", isPresented: Binding(get: { model.message != nil },
                                                         set: { if !$0 { model.message = nil } })) {
@@ -42,6 +49,12 @@ struct DesignView: View {
         }
         // Beim Wechsel der Sprache alles neu aufbauen.
         .id(model.language)
+    }
+
+    /// Die eine geöffnete Datei. Längere Listen kommen nicht zu „Zuletzt verwendet“, sie würden alles andere verdrängen.
+    private var openedFile: URL? {
+        guard let batch = model.batch else { return model.sourceURL }
+        return batch.items.count == 1 ? batch.items.first?.url : nil
     }
 
     // MARK: Arbeitsfläche
@@ -54,7 +67,11 @@ struct DesignView: View {
                 .safeAreaInset(edge: .bottom, spacing: 0) { if !model.isResizingOnly { cropBar } }
                 .background(Color(nsColor: .underPageBackgroundColor))
         } else {
-            EmptyState(task: model.task, isDropTarget: isDropTarget) { model.showOpenPanel() }
+            ToMeEmptyState(symbol: "photo.on.rectangle.angled", text: model.task.dropText,
+                           buttonTitle: model.task == .crop ? loc("Bild wählen …", "Choose Image…")
+                                                            : loc("Bilder wählen …", "Choose Images…")) {
+                model.showOpenPanel()
+            }
         }
     }
 

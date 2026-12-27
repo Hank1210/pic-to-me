@@ -88,7 +88,7 @@ struct EmptyState: View {
                 .padding(.bottom, 20)
                 Image(systemName: task == .crop ? "photo.badge.plus" : "photo.on.rectangle.angled")
                     .font(.system(size: 32, weight: .light))
-                Text(title)
+                Text(task.dropText)
                     .font(.title2)
                 Text(hint)
                     .font(.callout)
@@ -106,20 +106,23 @@ struct EmptyState: View {
         .padding(24)
     }
 
-    private var title: String {
-        switch task {
-        case .crop: loc("Bild hierher ziehen oder ⌘V", "Drop an image here or press ⌘V")
-        case .resize: loc("Bilder zum Skalieren hierher ziehen", "Drop images here to resize them")
-        case .rename: loc("Bilder zum Umbenennen hierher ziehen", "Drop images here to rename them")
-        case .both: loc("Bilder zum Skalieren und Umbenennen hierher ziehen", "Drop images here to resize and rename them")
-        }
-    }
-
     private var hint: String {
         task == .crop
             ? loc("Mehrere Bilder oder ein Ordner werden zusammen skaliert oder umbenannt. Klicken zum Auswählen.",
                   "Multiple images or a folder are resized or renamed together. Click to choose.")
             : loc("Ein Bild, mehrere oder ein ganzer Ordner. Klicken zum Auswählen.",
                   "One image, several or a whole folder. Click to choose.")
+    }
+}
+
+extension ImageTask {
+    /// Aufforderung im leeren Fenster.
+    var dropText: String {
+        switch self {
+        case .crop: loc("Bild hierher ziehen oder ⌘V", "Drop an image here or press ⌘V")
+        case .resize: loc("Bilder zum Skalieren hierher ziehen", "Drop images here to resize them")
+        case .rename: loc("Bilder zum Umbenennen hierher ziehen", "Drop images here to rename them")
+        case .both: loc("Bilder zum Skalieren und Umbenennen hierher ziehen", "Drop images here to resize and rename them")
+        }
     }
 }

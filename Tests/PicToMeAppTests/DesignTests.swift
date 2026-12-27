@@ -25,7 +25,7 @@ final class DesignTests: XCTestCase {
     func testNewDesignIsOffByDefault() {
         let shell = ToMeShellState(defaults: defaults)
         XCTAssertFalse(shell.usesNewDesign)
-        XCTAssertFalse(shell.showsSidebar)
+        XCTAssertTrue(shell.showsSidebar)
         XCTAssertTrue(shell.showsInspector)
     }
 
@@ -38,11 +38,11 @@ final class DesignTests: XCTestCase {
     func testRemembersChoices() {
         let shell = ToMeShellState(defaults: defaults)
         shell.usesNewDesign = true
-        shell.showsSidebar = true
+        shell.showsSidebar = false
         shell.showsInspector = false
         let next = ToMeShellState(defaults: defaults)
         XCTAssertTrue(next.usesNewDesign)
-        XCTAssertTrue(next.showsSidebar)
+        XCTAssertFalse(next.showsSidebar)
         XCTAssertFalse(next.showsInspector)
     }
 
@@ -135,6 +135,47 @@ final class DesignTests: XCTestCase {
                     try save(picture, file)
                 }
             }
+        }
+    }
+
+    /// Ein einzelnes Bild kommt oben in „Zuletzt verwendet“, eine Liste mit mehreren nicht.
+    func testRecentsFollowTheOpenedFile() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let files = ["a.png", "b.png", "c.png"].map { folder.appendingPathComponent($0) }
+        for file in files { try example().write(to: file) }
+        var noted: [String] = []
+        var cleared = 0
+        let recents = ToMeRecents(store: .init(load: { [files[1], files[0]] }, note: { noted.append($0.lastPathComponent) },
+                                               clear: { cleared += 1 }))
+        let shell = ToMeShellState(defaults: defaults, recents: recents)
+        let model = ImageModel(defaults: defaults, historyFile: folder.appendingPathComponent("verlauf.json"))
+
+        await model.open([files[0]])
+        _ = try render(DesignView(model: model, shell: shell), .aqua)
+        XCTAssertEqual(noted, ["a.png"])
+        XCTAssertEqual(recents.urls.map(\.lastPathComponent), ["a.png", "b.png"])
+
+        await model.openBatch(files)
+        _ = try render(DesignView(model: model, shell: shell), .aqua)
+        XCTAssertEqual(noted, ["a.png"])
+
+        recents.clear()
+        XCTAssertEqual(cleared, 1)
+        XCTAssertTrue(recents.urls.isEmpty)
+    }
+
+    /// Die Seitenleiste einzeln, aus demselben Grund wie der Inspektor.
+    func testRendersSidebar() throws {
+        let recents = ToMeRecents()
+        for name in ["Hafen.jpg", "Ein ziemlich langer Dateiname aus dem Urlaub.png", "Logo.webp"] {
+            recents.note(URL(fileURLWithPath: "/Bilder/\(name)"))
+        }
+        for (name, list) in [("filled", recents), ("empty", ToMeRecents())] {
+            let view = ToMeRecentList(recents: list, title: "Zuletzt verwendet", emptyText: "Noch keine Bilder",
+                                      clearTitle: "Liste leeren", symbol: "photo") { _ in }
+            try save(try render(view, .aqua, CGSize(width: ToMeTokens.sidebarWidth.lowerBound, height: 400)), "sidebar-\(name)")
         }
     }
 

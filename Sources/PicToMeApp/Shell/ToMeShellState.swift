@@ -15,14 +15,15 @@ final class ToMeShellState {
         static let inspector = "toMeShowsInspector"
     }
 
+    let recents: ToMeRecents
     private let defaults: UserDefaults
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, recents: ToMeRecents? = nil) {
         self.defaults = defaults
+        self.recents = recents ?? ToMeRecents()
         // `bool(forKey:)` versteht auch das „YES“ eines Startparameters.
         usesNewDesign = defaults.bool(forKey: Key.newDesign)
-        // Zu, solange die Seitenleiste leer ist.
-        showsSidebar = defaults.bool(forKey: Key.sidebar)
+        showsSidebar = defaults.object(forKey: Key.sidebar) == nil || defaults.bool(forKey: Key.sidebar)
         showsInspector = defaults.object(forKey: Key.inspector) == nil || defaults.bool(forKey: Key.inspector)
     }
 }

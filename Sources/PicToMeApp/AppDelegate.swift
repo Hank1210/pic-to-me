@@ -3,7 +3,7 @@ import AppKit
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = ImageModel()
-    let shell = ToMeShellState()
+    let shell = ToMeShellState(recents: ToMeRecents(store: .system))
     /// `false`, wenn die App nur für einen Dienst gestartet wurde und das Fenster verborgen bleibt.
     private var showsWindow = true
     private var wasAskedToOpen = false
