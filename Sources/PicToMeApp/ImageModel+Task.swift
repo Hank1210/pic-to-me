@@ -4,7 +4,8 @@ extension ImageModel {
     /// Die Aufgabe, die das Fenster gerade zeigt. Ohne Bild gilt die Wahl für das nächste, das geöffnet wird.
     var task: ImageTask {
         if let batch { return ImageTask(batch.mode) }
-        return loaded == nil ? chosenTask : .crop
+        if loaded == nil { return chosenTask }
+        return isResizingOnly ? .resize : .crop
     }
 
     func canUse(_ task: ImageTask) -> Bool {
@@ -17,7 +18,8 @@ extension ImageModel {
             return task == .crop && batch.items.count > 1
                 ? loc("Zuschneiden geht nur mit einem einzelnen Bild", "Only a single image can be cropped") : nil
         }
-        return task != .crop && loaded != nil && sourceURL == nil
+        // Skalieren geht auch ohne Datei, Umbenennen braucht eine.
+        return (task == .rename || task == .both) && loaded != nil && fileURL == nil
             ? loc("Ein eingefügtes Bild hat noch keine Datei. Speichere es zuerst.",
                   "A pasted image has no file yet. Save it first.") : nil
     }
@@ -29,8 +31,10 @@ extension ImageModel {
         if let batch {
             if let mode = task.batchMode { return batch.use(mode) }
             await cropOnlyItem(of: batch)
-        } else if let mode = task.batchMode, let sourceURL {
-            await openBatch([sourceURL], mode: mode)
+        } else if loaded != nil, sourceURL == nil, task == .crop || task == .resize {
+            setResizingOnly(task == .resize)
+        } else if let mode = task.batchMode, let fileURL {
+            await openBatch([fileURL], mode: mode)
         }
     }
 

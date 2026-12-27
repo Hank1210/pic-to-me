@@ -6,6 +6,12 @@ All notable user-facing changes to Pic to me are documented here. The format fol
 
 ## [Unreleased]
 
+### Fixed
+
+- Images without a file, for example pasted screenshots or images dragged from a browser, can now be resized with the
+  "Resize" task right away. Choosing "Resize" before you paste an image is kept.
+- After you save such an image, "Rename" and "Resize + Rename" work with the saved copy. Before, they stayed disabled.
+
 ## [1.1.0] - 2026-12-27
 
 ### Added

@@ -46,8 +46,10 @@ struct ContentView: View {
                           backToImage: model.loaded != nil && batch.items.count != 1 ? { model.closeBatch() } : nil)
             } else if let image = model.image {
                 VStack(spacing: 0) {
-                    CropBar(model: model)
-                    Divider()
+                    if !model.isResizingOnly {
+                        CropBar(model: model)
+                        Divider()
+                    }
                     CropCanvas(model: model, image: image)
                     Divider()
                     ResizeBar(model: model)

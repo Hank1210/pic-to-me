@@ -82,8 +82,13 @@ extension ImageModel {
         guard image != nil, !isSaving else { return }
         isSaving = true
         defer { isSaving = false }
+        let current = imageID
         do {
-            if let url = try await body() { savedFile = SavedFile(url: url) }
+            if let url = try await body() {
+                savedFile = SavedFile(url: url)
+                // Inzwischen kann ein anderes Bild geöffnet sein.
+                if imageID == current { rememberCopy(url) }
+            }
         } catch {
             message = ErrorText.saving(error)
         }

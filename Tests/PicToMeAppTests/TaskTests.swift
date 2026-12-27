@@ -109,15 +109,78 @@ final class TaskTests: XCTestCase {
         XCTAssertEqual(model.task, .rename)
     }
 
-    func testPastedImageCanOnlyBeCropped() async throws {
+    func testPastedImageCanBeResizedAtOnce() async throws {
         let model = makeModel()
         await model.open(try png())
-        for task in ImageTask.allCases where task != .crop {
+        await model.use(.resize)
+        XCTAssertEqual(model.task, .resize)
+        XCTAssertNil(model.batch)
+        model.setWidth(20)
+        XCTAssertEqual(model.outputSize, PixelSize(width: 20, height: 15))
+        await model.use(.crop)
+        XCTAssertEqual(model.task, .crop)
+        XCTAssertEqual(model.outputSize, PixelSize(width: 20, height: 15))
+    }
+
+    func testChosenResizeStaysForPastedImages() async throws {
+        let model = makeModel()
+        await model.use(.resize)
+        await model.open(try png())
+        XCTAssertEqual(model.task, .resize)
+        model.startOver()
+        XCTAssertEqual(model.task, .resize)
+        await model.open(try png())
+        XCTAssertEqual(model.task, .resize)
+        // Das nächste Bild als Datei kommt wie immer in die Liste.
+        await model.open([try file("a.png")])
+        XCTAssertEqual(model.batch?.mode, .resize)
+    }
+
+    func testResizingAppliesAnOpenFrameAndUndoShowsItAgain() async throws {
+        let model = makeModel()
+        await model.open(try png())
+        model.select(.square)
+        await model.use(.resize)
+        XCTAssertEqual(model.size, PixelSize(width: 30, height: 30))
+        XCTAssertFalse(model.canCrop)
+        model.undo()
+        XCTAssertEqual(model.task, .crop, "Ein offener Rahmen darf nicht unsichtbar bleiben")
+        XCTAssertTrue(model.canCrop)
+    }
+
+    func testPastedImageCanBeRenamedAfterSaving() async throws {
+        let model = makeModel()
+        await model.open(try png())
+        for task in [ImageTask.rename, .both] {
             XCTAssertFalse(model.canUse(task))
+            XCTAssertNotNil(model.reasonAgainst(task))
             await model.use(task)
             XCTAssertNil(model.batch)
         }
         XCTAssertEqual(model.task, .crop)
+
+        let copy = folder.appendingPathComponent("kopie.jpg")
+        await model.save(to: copy)
+        XCTAssertNil(model.sourceURL, "Die Kopie ist nicht das Original")
+        await model.use(.rename)
+        let batch = try XCTUnwrap(model.batch)
+        XCTAssertEqual(batch.items.map(\.url), [copy])
+        await batch.loadPreviews()
+        batch.rename.rules.pattern = "neu"
+        batch.start()
+        await batch.finish()
+
+        // Zurück zum eingefügten Bild; die Kopie wird unter ihrem neuen Namen gefunden.
+        let id = model.imageID
+        await model.use(.crop)
+        XCTAssertEqual(model.imageID, id)
+        XCTAssertEqual(model.savedCopyURL?.lastPathComponent, "neu.jpg")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: folder.appendingPathComponent("neu.jpg").path))
+
+        // Ein neues Bild hat wieder keine Datei.
+        await model.open(try png())
+        XCTAssertNil(model.fileURL)
+        XCTAssertFalse(model.canUse(.rename))
     }
 
     func testStartOverClearsImageAndListButNoFiles() async throws {

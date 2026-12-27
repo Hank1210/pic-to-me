@@ -20,8 +20,14 @@ struct CropCanvas: View {
                     .interpolation(.high)
                     .frame(width: shown.width, height: shown.height)
                     .offset(x: shown.minX, y: shown.minY)
-                CropOverlay(model: model, imageRect: shown, scale: shown.width / CGFloat(image.width))
+                if !model.isResizingOnly {
+                    CropOverlay(model: model, imageRect: shown, scale: shown.width / CGFloat(image.width))
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .contentShape(Rectangle())
+            // Wie beim Zuschneiden: Ein Klick ins Bild beendet die Eingabe in einem Zahlenfeld.
+            .onTapGesture { NSApp.keyWindow?.makeFirstResponder(nil) }
         }
     }
 
