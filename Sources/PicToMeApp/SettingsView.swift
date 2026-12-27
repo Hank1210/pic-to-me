@@ -30,13 +30,18 @@ struct SettingsView: View {
                        isOn: $settings.options.convertsToSRGB)
             }
             Section {
-                TextField(loc("Zusatz beim Skalieren:", "Suffix when resizing:"), text: $settings.naming.resizedSuffix)
-                TextField(loc("Zusatz beim Zuschneiden:", "Suffix when cropping:"), text: $settings.naming.croppedSuffix)
+                Toggle(loc("Zusatz beim Skalieren", "Suffix when resizing"), isOn: $settings.naming.usesResizedSuffix)
+                if settings.naming.usesResizedSuffix {
+                    TextField(loc("Text:", "Text:"), text: $settings.naming.resizedSuffix)
+                }
+                Toggle(loc("Zusatz beim Zuschneiden", "Suffix when cropping"), isOn: $settings.naming.usesCroppedSuffix)
+                if settings.naming.usesCroppedSuffix {
+                    TextField(loc("Text:", "Text:"), text: $settings.naming.croppedSuffix)
+                }
             } header: {
                 Text(loc("Dateiname", "File name"))
             } footer: {
-                Text(loc("{px} steht für die längere Seite. Beispiel: \(example)",
-                         "{px} stands for the longer side. Example: \(example)"))
+                Text(nameHint)
                     .foregroundStyle(.secondary)
             }
             Section(loc("Speicherort", "Save location")) {
@@ -64,6 +69,20 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .frame(width: 480)
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var nameHint: String {
+        let naming = settings.naming
+        let placeholder = naming.usesResizedSuffix
+            ? loc("{px} steht für die längere Seite. Beispiel: \(example)",
+                  "{px} stands for the longer side. Example: \(example)")
+            : ""
+        // Ohne Zusatz heißt die Kopie wie das Original; überschrieben wird es trotzdem nie.
+        let number = naming.usesResizedSuffix && naming.usesCroppedSuffix
+            ? ""
+            : loc("Ohne Zusatz behält die Kopie den Namen. Gibt es ihn im Ordner schon, wird eine Nummer angehängt, z. B. strand-2.jpg.",
+                  "Without a suffix, the copy keeps the name. If it already exists in the folder, a number is added, e.g. beach-2.jpg.")
+        return [placeholder, number].filter { !$0.isEmpty }.joined(separator: "\n")
     }
 
     private var example: String {

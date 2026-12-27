@@ -30,4 +30,17 @@ final class FileNamingTests: XCTestCase {
                        "a-crop-3.jpg")
         XCTAssertEqual(FileNaming.availableURL(for: "b.jpg", in: folder, exists: exists).lastPathComponent, "b.jpg")
     }
+
+    func testSuffixesCanBeTurnedOffSeparately() {
+        func name(resized: Bool, cropped: Bool, _ naming: FileNaming) -> String {
+            naming.fileName(for: "a.png", size: PixelSize(width: 800, height: 600), isResized: resized,
+                            isCropped: cropped, format: .png)
+        }
+        let onlyCrop = FileNaming(usesResizedSuffix: false)
+        XCTAssertEqual(name(resized: true, cropped: false, onlyCrop), "a.png")
+        XCTAssertEqual(name(resized: true, cropped: true, onlyCrop), "a-crop.png")
+        let onlyResize = FileNaming(usesCroppedSuffix: false)
+        XCTAssertEqual(name(resized: false, cropped: true, onlyResize), "a.png")
+        XCTAssertEqual(name(resized: true, cropped: true, onlyResize), "a-800px.png")
+    }
 }

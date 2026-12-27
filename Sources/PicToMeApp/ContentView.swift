@@ -14,7 +14,7 @@ struct ContentView: View {
         // Beim Wechsel der Sprache alles neu aufbauen.
         .id(model.language)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .frame(minWidth: 820, minHeight: 560)
+        .frame(minWidth: 920, minHeight: 560)
         .overlay {
             if isDropTarget, model.loaded != nil || model.batch != nil {
                 Rectangle().strokeBorder(Color.accentColor, lineWidth: 4)

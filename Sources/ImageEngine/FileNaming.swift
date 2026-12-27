@@ -7,20 +7,35 @@ public struct FileNaming: Equatable, Codable, Sendable {
 
     public var resizedSuffix: String
     public var croppedSuffix: String
+    /// Ausgeschaltet bleibt der Text erhalten, damit er beim Einschalten wieder da ist.
+    public var usesResizedSuffix: Bool
+    public var usesCroppedSuffix: Bool
 
-    public init(resizedSuffix: String = "-{px}px", croppedSuffix: String = "-crop") {
+    public init(resizedSuffix: String = "-{px}px", croppedSuffix: String = "-crop",
+                usesResizedSuffix: Bool = true, usesCroppedSuffix: Bool = true) {
         self.resizedSuffix = resizedSuffix
         self.croppedSuffix = croppedSuffix
+        self.usesResizedSuffix = usesResizedSuffix
+        self.usesCroppedSuffix = usesCroppedSuffix
     }
 
-    /// Name der Kopie mit Endung, z. B. `strand-1200px.jpg`. Skalieren geht vor Zuschneiden; wurde beides nicht
-    /// getan, bleibt der Name gleich und `availableURL` weicht bei Bedarf aus.
+    /// Version 1.0.0 kannte die Schalter nicht; dort waren beide Zusätze immer an.
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(resizedSuffix: try values.decode(String.self, forKey: .resizedSuffix),
+                  croppedSuffix: try values.decode(String.self, forKey: .croppedSuffix),
+                  usesResizedSuffix: try values.decodeIfPresent(Bool.self, forKey: .usesResizedSuffix) ?? true,
+                  usesCroppedSuffix: try values.decodeIfPresent(Bool.self, forKey: .usesCroppedSuffix) ?? true)
+    }
+
+    /// Name der Kopie mit Endung, z. B. `strand-1200px.jpg`. Skalieren geht vor Zuschneiden. Trifft kein
+    /// eingeschalteter Zusatz zu, bleibt der Name gleich und `availableURL` weicht bei Bedarf aus.
     public func fileName(for original: String, size: PixelSize, isResized: Bool, isCropped: Bool,
                          format: ExportFormat) -> String {
         let base = (original as NSString).deletingPathExtension
-        let suffix = isResized
+        let suffix = isResized && usesResizedSuffix
             ? resizedSuffix.replacingOccurrences(of: Self.pixelPlaceholder, with: String(size.longerSide))
-            : (isCropped ? croppedSuffix : "")
+            : (isCropped && usesCroppedSuffix ? croppedSuffix : "")
         // `/` und `:` trennen auf dem Mac Ordner; ein eingestelltes Suffix darf nicht in einen anderen Ordner führen.
         let safeSuffix = suffix.replacingOccurrences(of: "[/:]", with: "-", options: .regularExpression)
         return "\(base)\(safeSuffix).\(format.fileExtension)"

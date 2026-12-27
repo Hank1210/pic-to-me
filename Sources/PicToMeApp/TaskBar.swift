@@ -53,7 +53,7 @@ enum ImageTask: CaseIterable, Identifiable {
     }
 }
 
-/// Oberste Leiste: neu beginnen und Aufgabe wählen.
+/// Oberste Leiste: neu beginnen, Aufgabe wählen, Einstellungen.
 struct TaskBar: View {
     let model: ImageModel
 
@@ -74,6 +74,11 @@ struct TaskBar: View {
                 .help(model.reasonAgainst(task) ?? task.help)
                 .disabled(!model.canUse(task))
             }
+            Divider().frame(height: 16).padding(.horizontal, 4)
+            // Dasselbe Fenster wie ⌘, und der Eintrag im App-Menü.
+            SettingsLink { Label(loc("Einstellungen", "Settings"), systemImage: "gearshape") }
+                .help(loc("Sprache, Format, Dateinamen und Speicherort (⌘,)",
+                          "Language, format, file names and save location (⌘,)"))
         }
         .labelStyle(.titleAndIcon)
         .fixedSize(horizontal: false, vertical: true)

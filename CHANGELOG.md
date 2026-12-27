@@ -19,6 +19,8 @@ All notable user-facing changes to Pic to me are documented here. The format fol
 
 ### Changed
 
+- The additions to file names when resizing and cropping, such as `-1200px`, can be turned off in the settings.
+- The settings can also be opened from the bar at the top of the window.
 - The tasks Crop, Resize, Rename and Resize + Rename are always visible at the top of the window and in the new "Task"
   menu. You can choose one before you open an image, also for a single image, and switch later.
 - "Start Over" (⌘N) closes the image or list so that you can begin with a new one.

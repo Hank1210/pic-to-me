@@ -86,6 +86,23 @@ final class SavingTests: XCTestCase {
         XCTAssertEqual(makeModel().settings.options.format, .webp)
     }
 
+    func testSavesWithoutSuffixButNeverOverTheOriginal() async throws {
+        let model = makeModel()
+        let url = try await open(in: model)
+        let original = try Data(contentsOf: url)
+        model.settings.naming.usesResizedSuffix = false
+        model.settings.naming.usesCroppedSuffix = false
+        model.select(.square)
+        model.usePreset(longerSide: 200)
+        await model.saveCopy()
+        model.settings.options.format = .webp
+        await model.saveCopy()
+        XCTAssertEqual(try files, ["strand-2.jpg", "strand.jpg", "strand.webp"])
+        XCTAssertEqual(try Data(contentsOf: url), original)
+        // Die Schalter gelten auch nach einem Neustart.
+        XCTAssertEqual(makeModel().settings.naming, FileNaming(usesResizedSuffix: false, usesCroppedSuffix: false))
+    }
+
     /// Einstellungen, wie Version 1.0.0 sie gespeichert hat.
     func testKeepsSettingsFromVersion1() {
         let stored = """
@@ -95,7 +112,7 @@ final class SavingTests: XCTestCase {
         defaults.set(Data(stored.utf8), forKey: "exportSettings")
         let settings = makeModel().settings
         XCTAssertEqual(settings.options, ExportOptions(format: .heic, quality: 0.6, removesMetadata: false))
-        XCTAssertEqual(settings.naming.resizedSuffix, "_{px}")
+        XCTAssertEqual(settings.naming, FileNaming(resizedSuffix: "_{px}", croppedSuffix: "_c"))
         XCTAssertEqual(settings.lastPresetSide, 800)
     }
 
