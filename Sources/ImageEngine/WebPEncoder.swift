@@ -23,7 +23,7 @@ enum WebPEncoder {
         let exif = properties.isEmpty ? nil : ExifBlock.make(from: properties, size: size)
         guard profile != nil || exif != nil else { return data }
         guard let result = WebPContainer.adding(profile: profile, exif: exif, to: data, size: size, hasAlpha: hasAlpha)
-        else { throw ImageEngineError.renderingFailed }
+        else { throw ImageEngineError.encodingFailed(.webp) }
         return result
     }
 
@@ -39,7 +39,7 @@ enum WebPEncoder {
         guard let format = vImage_CGImageFormat(bitsPerComponent: 8, bitsPerPixel: 32, colorSpace: colorSpace,
                                                 bitmapInfo: CGBitmapInfo(rawValue: alpha.rawValue)),
               let pixels = try? vImage_Buffer(cgImage: image, format: format)
-        else { throw ImageEngineError.renderingFailed }
+        else { throw ImageEngineError.encodingFailed(.webp) }
         defer { pixels.free() }
 
         var config = WebPConfig()
@@ -48,7 +48,7 @@ enum WebPEncoder {
         guard WebPConfigInitInternal(&config, WEBP_PRESET_DEFAULT, Float(min(max(quality, 0), 1) * 100),
                                      WEBP_ENCODER_ABI_VERSION) != 0,
               WebPPictureInitInternal(&picture, WEBP_ENCODER_ABI_VERSION) != 0
-        else { throw ImageEngineError.renderingFailed }
+        else { throw ImageEngineError.encodingFailed(.webp) }
         config.thread_level = 1
         picture.width = Int32(image.width)
         picture.height = Int32(image.height)
@@ -58,7 +58,7 @@ enum WebPEncoder {
         let stride = Int32(pixels.rowBytes)
         let imported = hasAlpha ? WebPPictureImportRGBA(&picture, bytes, stride)
                                 : WebPPictureImportRGBX(&picture, bytes, stride)
-        guard imported != 0 else { throw ImageEngineError.renderingFailed }
+        guard imported != 0 else { throw ImageEngineError.encodingFailed(.webp) }
 
         var writer = WebPMemoryWriter()
         WebPMemoryWriterInit(&writer)
@@ -68,7 +68,7 @@ enum WebPEncoder {
             picture.custom_ptr = UnsafeMutableRawPointer(pointer)
             return WebPEncode(&config, &picture) != 0
         }
-        guard succeeded, let memory = writer.mem else { throw ImageEngineError.renderingFailed }
+        guard succeeded, let memory = writer.mem else { throw ImageEngineError.encodingFailed(.webp) }
         return Data(bytes: memory, count: writer.size)
     }
 }

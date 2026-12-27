@@ -61,6 +61,44 @@ final class SavingTests: XCTestCase {
         get throws { try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted() }
     }
 
+    func testSavesWebP() async throws {
+        let model = makeModel()
+        _ = try await open(in: model)
+        model.settings.options.format = .webp
+        model.usePreset(longerSide: 200)
+        await model.updateEstimate(delay: .zero)
+        await model.saveCopy()
+
+        XCTAssertNil(model.message)
+        XCTAssertEqual(try files, ["strand-200px.webp", "strand.jpg"])
+        let data = try Data(contentsOf: XCTUnwrap(model.savedFile?.url))
+        XCTAssertEqual(model.estimatedBytes, data.count)
+        let saved = try LoadedImage.load(from: data)
+        XCTAssertEqual(saved.type, .webP)
+        XCTAssertEqual(saved.size, PixelSize(width: 200, height: 150))
+        XCTAssertNil(saved.properties[kCGImagePropertyGPSDictionary])
+
+        // Auf Wunsch bleibt der Standort erhalten; die Wahl des Formats gilt auch nach einem Neustart.
+        model.settings.options.removesMetadata = false
+        await model.saveCopy()
+        let kept = try LoadedImage.load(from: XCTUnwrap(model.savedFile?.url))
+        XCTAssertNotNil(kept.properties[kCGImagePropertyGPSDictionary])
+        XCTAssertEqual(makeModel().settings.options.format, .webp)
+    }
+
+    /// Einstellungen, wie Version 1.0.0 sie gespeichert hat.
+    func testKeepsSettingsFromVersion1() {
+        let stored = """
+        {"options":{"format":"heic","quality":0.6,"removesMetadata":false,"convertsToSRGB":true},
+         "naming":{"resizedSuffix":"_{px}","croppedSuffix":"_c"},"location":"besideOriginal","lastPresetSide":800}
+        """
+        defaults.set(Data(stored.utf8), forKey: "exportSettings")
+        let settings = makeModel().settings
+        XCTAssertEqual(settings.options, ExportOptions(format: .heic, quality: 0.6, removesMetadata: false))
+        XCTAssertEqual(settings.naming.resizedSuffix, "_{px}")
+        XCTAssertEqual(settings.lastPresetSide, 800)
+    }
+
     func testSavesCopyBesideOriginalWithoutTouchingIt() async throws {
         let model = makeModel()
         let url = try await open(in: model)

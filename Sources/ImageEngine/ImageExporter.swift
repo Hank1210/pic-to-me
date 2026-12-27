@@ -5,13 +5,14 @@ import UniformTypeIdentifiers
 
 /// Formate, die die App schreibt.
 public enum ExportFormat: String, CaseIterable, Codable, Sendable {
-    case jpeg, png, heic
+    case jpeg, png, heic, webp
 
     public var type: UTType {
         switch self {
         case .jpeg: .jpeg
         case .png: .png
         case .heic: .heic
+        case .webp: .webP
         }
     }
 
@@ -21,7 +22,7 @@ public enum ExportFormat: String, CaseIterable, Codable, Sendable {
 
 public struct ExportOptions: Equatable, Codable, Sendable {
     public var format: ExportFormat
-    /// 0 … 1, wirkt nur bei JPG und HEIC.
+    /// 0 … 1, wirkt nicht bei PNG.
     public var quality: Double
     public var removesMetadata: Bool
     public var convertsToSRGB: Bool
@@ -45,6 +46,10 @@ public enum ImageExporter {
         if options.format == .jpeg { image = try ImageProcessor.flattened(image) }
 
         var output = options.removesMetadata ? [:] : preserved(properties)
+        // macOS liest WebP nur; geschrieben wird es mit libwebp.
+        if options.format == .webp {
+            return try WebPEncoder.encode(image, quality: options.quality, properties: output)
+        }
         if options.format.supportsQuality {
             output[kCGImageDestinationLossyCompressionQuality] = min(max(options.quality, 0), 1)
         }

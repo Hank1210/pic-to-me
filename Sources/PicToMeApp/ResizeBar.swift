@@ -87,7 +87,13 @@ extension SizePreset {
 }
 
 extension ExportFormat {
-    var label: String { self == .jpeg ? "JPG" : rawValue.uppercased() }
+    var label: String {
+        switch self {
+        case .jpeg: "JPG"
+        case .webp: "WebP"
+        case .png, .heic: rawValue.uppercased()
+        }
+    }
 }
 
 /// Zahlenfeld, das jede gültige Eingabe sofort übernimmt. Enter beendet die Eingabe, Esc verwirft sie.

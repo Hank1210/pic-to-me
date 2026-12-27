@@ -63,6 +63,22 @@ final class BatchTests: XCTestCase {
         XCTAssertEqual(questions, 0)
     }
 
+    func testWebPReportsImagesThatAreTooLarge() async throws {
+        try write("breit.png", width: 16384, height: 4, .png)
+        try write("normal.jpg")
+        let batch = try await openBatch()
+        batch.use(longerSide: nil)
+        batch.settings.options.format = .webp
+        batch.start()
+        await batch.finish()
+        XCTAssertEqual(try files, ["breit.png", "normal.jpg", "normal.webp"])
+        let reasons = batch.items.compactMap { item -> String? in
+            if case .failed(let reason) = item.status { reason } else { nil }
+        }
+        XCTAssertEqual(reasons.count, 1)
+        XCTAssertTrue(reasons[0].contains("16383") && reasons[0].contains("WebP"), reasons[0])
+    }
+
     func testBrokenImageDoesNotStopTheOthers() async throws {
         try write("a.jpg")
         try Data("kein Bild".utf8).write(to: folder.appendingPathComponent("b.jpg"))

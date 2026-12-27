@@ -149,6 +149,9 @@ enum ErrorText {
         case ImageEngineError.encodingFailed(let format):
             loc("Das Bild lässt sich in dieser Größe nicht als \(format.label) speichern.",
                 "The image cannot be saved as \(format.label) at this size.")
+        case ImageEngineError.imageTooLarge(let maxSide):
+            loc("WebP erlaubt höchstens \(maxSide) Pixel je Seite. Bitte wähle eine kleinere Größe oder ein anderes Format.",
+                "WebP allows at most \(maxSide) pixels per side. Please choose a smaller size or another format.")
         case ImageEngineError.unreadableImage:
             loc("Die Datei ist kein unterstütztes Bild oder beschädigt.", "The file is damaged or not a supported image.")
         case is ImageEngineError:
