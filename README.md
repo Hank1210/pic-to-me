@@ -114,7 +114,8 @@ There is no automatic updater. New versions are published on GitHub Releases; ch
 
 ## Building from source
 
-The project is a Swift package without an Xcode project and without third-party components. It requires Xcode.
+The project is a Swift package without an Xcode project. It requires Xcode. The only third-party component,
+the encoder of libwebp, is included as source code; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ```sh
 swift test
@@ -128,9 +129,11 @@ in `build/`.
 | Path | Contents |
 | --- | --- |
 | `Sources/ImageEngine/` | Image logic without user interface: loading, cropping, resizing, saving |
+| `Sources/CWebP/` | Encoder of libwebp, unmodified source code |
 | `Sources/RenameEngine/` | Rename logic without user interface: patterns, conflict check, renaming, undo |
 | `Sources/PicToMeApp/` | User interface and Finder services |
 | `Scripts/make-icon.swift` | Draws the app icon during the build |
+| `Scripts/update-libwebp.sh` | Updates the libwebp source code; not needed for building |
 | `Scripts/make-release.sh` | Creates the release zip file and its checksum |
 
 ## Contributing

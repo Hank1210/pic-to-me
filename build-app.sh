@@ -19,6 +19,11 @@ cp "$(swift build -c release "${ARCHS[@]}" --show-bin-path)/PicToMeApp" "$APP/Co
 cp Support/PicToMe-Info.plist "$APP/Contents/Info.plist"
 cp Support/en.lproj/ServicesMenu.strings "$APP/Contents/Resources/en.lproj/"
 
+# Lizenztexte der Drittkomponenten; die BSD-Lizenz verlangt sie auch in der fertigen App.
+mkdir -p "$APP/Contents/Resources/Licenses"
+cp LICENSE THIRD_PARTY_NOTICES.md "$APP/Contents/Resources/Licenses/"
+cp -R THIRD_PARTY_LICENSES "$APP/Contents/Resources/Licenses/"
+
 # App-Symbol: wird aus Scripts/make-icon.swift gezeichnet, nicht als Binärdatei im Repo abgelegt.
 ICONSET="build.noindex/AppIcon.iconset"
 rm -rf "$ICONSET"
