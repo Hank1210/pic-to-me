@@ -25,7 +25,7 @@ Pic to me is the sister app of [Scan to me](https://github.com/Hank1210/scan-to-
 - **Resize** by width, height or percent, or with one click to 2400, 1920, 1200, 1080, 800 or 400 pixels. You can save
   your own presets.
 
-- **Save as JPG, PNG or HEIC.** The app shows the expected file size before you save.
+- **Save as JPG, PNG, HEIC or WebP.** The app shows the expected file size before you save.
 
 - **Location removed.** By default, saved copies contain no metadata such as the place where a photo was taken.
 

@@ -6,6 +6,20 @@ All notable user-facing changes to Pic to me are documented here. The format fol
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-27
+
+### Added
+
+- Save images as WebP: single images, many at once, in your own presets and with the Finder services. Transparency is
+  kept, and metadata such as the location is removed by default, as with the other formats.
+- The app now contains the encoder of libwebp 1.6.0. Its license texts are included in the app and listed in
+  [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+### Known limits
+
+- WebP allows at most 16383 pixels per side. The app shows a message if an image is larger.
+- If you choose to keep metadata, WebP files contain EXIF and location data, but no IPTC data such as captions.
+
 ## [1.0.0] - 2026-12-26
 
 ### Added
