@@ -14,6 +14,8 @@ All notable user-facing changes to Pic to me are documented here. The format fol
   kept, and metadata such as the location is removed by default, as with the other formats.
 - The app now contains the encoder of libwebp 1.6.0. Its license texts are included in the app and listed in
   [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- Choose the language of the app in the settings (⌘,): same as system, German or English.
+- The start screen shows the app icon and the tagline "Crop. Scale. Rename."
 
 ### Changed
 
@@ -21,6 +23,11 @@ All notable user-facing changes to Pic to me are documented here. The format fol
   menu. You can choose one before you open an image, also for a single image, and switch later.
 - "Start Over" (⌘N) closes the image or list so that you can begin with a new one.
 - "Reset" now also works after cropping: it brings back the whole image. ⌘Z restores the crop.
+
+### Fixed
+
+- On Macs set to a language other than German or English, menus and dialogs from macOS are now in English like the rest
+  of the app, not in German.
 
 ### Known limits
 

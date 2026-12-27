@@ -4,7 +4,7 @@
   <img src="https://github.com/Hank1210/pic-to-me/releases/download/v1.0.0/Pic-to-me-icon.png" width="160" alt="Pic to me app icon">
 </p>
 
-<p align="center"><strong>Crop. Resize. Rename.</strong></p>
+<p align="center"><strong>Crop. Scale. Rename.</strong></p>
 
 A native macOS app for the small jobs with images: crop one, resize a hundred, give them all sensible names.
 
@@ -59,7 +59,8 @@ If the entries are missing, turn them on in System Settings → Keyboard → Key
 
 ### Languages
 
-German and English user interface.
+German and English user interface. The app follows the language of your Mac; you can choose another one in the settings
+(⌘,).
 
 ## Requirements
 

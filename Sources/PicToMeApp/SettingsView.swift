@@ -8,6 +8,17 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            Section(loc("Sprache", "Language")) {
+                Picker(loc("Sprache der App:", "App language:"), selection: Binding(get: { model.language },
+                                                                                  set: { model.language = $0 })) {
+                    Text(loc("Wie das System", "Same as system")).tag(AppLanguage?.none)
+                    ForEach(AppLanguage.allCases, id: \.self) { Text(verbatim: $0.displayName).tag(Optional($0)) }
+                }
+                Text(loc("Fenster wechseln sofort, die Menüleiste nach einem Neustart der App.",
+                         "Windows change right away, the menu bar after you restart the app."))
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
             Section(loc("Format", "Format")) {
                 FormatPicker(settings: settings)
                 if settings.options.format.supportsQuality {
@@ -48,6 +59,8 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
         }
+        // Beim Wechsel der Sprache alles neu aufbauen.
+        .id(model.language)
         .formStyle(.grouped)
         .frame(width: 480)
         .fixedSize(horizontal: false, vertical: true)

@@ -11,6 +11,8 @@ struct ContentView: View {
             Divider()
             content
         }
+        // Beim Wechsel der Sprache alles neu aufbauen.
+        .id(model.language)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .frame(minWidth: 820, minHeight: 560)
         .overlay {
@@ -69,8 +71,21 @@ struct EmptyState: View {
     var body: some View {
         Button(action: open) {
             VStack(spacing: 12) {
+                VStack(spacing: 6) {
+                    Image(nsImage: NSApp.applicationIconImage)
+                        .resizable()
+                        .frame(width: 96, height: 96)
+                        .accessibilityHidden(true)
+                    Text(verbatim: AppIdentity.name)
+                        .font(.title.weight(.semibold))
+                        .foregroundStyle(Color.primary)
+                    Text(verbatim: AppIdentity.claim)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.secondary)
+                }
+                .padding(.bottom, 20)
                 Image(systemName: task == .crop ? "photo.badge.plus" : "photo.on.rectangle.angled")
-                    .font(.system(size: 48, weight: .light))
+                    .font(.system(size: 32, weight: .light))
                 Text(title)
                     .font(.title2)
                 Text(hint)

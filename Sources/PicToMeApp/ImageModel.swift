@@ -21,6 +21,8 @@ final class ImageModel {
     var isSaving = false
     var savedFile: SavedFile?
     let settings: ExportSettings
+    /// Gewählte Sprache; `nil` folgt dem System. Fenster wechseln sofort, die Menüleiste beim nächsten Start.
+    var language: AppLanguage? { didSet { LanguageStore(defaults: defaults).choose(language) } }
     @ObservationIgnored let saver: FileSaver
     @ObservationIgnored let worker = ExportWorker()
     let renameSettings: RenameSettings
@@ -63,6 +65,9 @@ final class ImageModel {
     init(defaults: UserDefaults = .standard, historyFile: URL = RenameHistory.defaultFile,
          askForFolder: @escaping FolderAccess.Ask = FolderAccess.askWithPanel) {
         self.defaults = defaults
+        let languages = LanguageStore(defaults: defaults)
+        languages.apply()
+        language = languages.choice
         settings = ExportSettings(defaults: defaults)
         renameSettings = RenameSettings(defaults: defaults)
         renameHistory = RenameHistory(file: historyFile)
@@ -364,8 +369,9 @@ final class ImageModel {
         await openBatch(urls)
     }
 
-    static let noImagesMessage = loc("Darin ist kein Bild, das Pic to me öffnen kann.",
-                                     "This does not contain an image Pic to me can open.")
+    static var noImagesMessage: String {
+        loc("Darin ist kein Bild, das Pic to me öffnen kann.", "This does not contain an image Pic to me can open.")
+    }
 
     /// Sucht die Bilder im Hintergrund; ein Ordner im Netz oder mit tausenden Dateien braucht einen Moment.
     static func collect(_ urls: [URL]) async -> ImageFiles.Selection {
