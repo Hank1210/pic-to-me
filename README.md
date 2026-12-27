@@ -11,7 +11,7 @@ A native macOS app for the small jobs with images: crop one, resize a hundred, g
 The app needs no account and no subscription, and it does not connect to the internet. The content of your original
 images is never changed.
 
-Pic to me is the sister app of [Scan to me](https://github.com/Hank1210/scan-to-me) and
+Pic to me is the sister app of [Paper to me](https://github.com/Hank1210/paper-to-me) and
 [PDF to me](https://github.com/Hank1210/pdf-to-me).
 
 ## Features

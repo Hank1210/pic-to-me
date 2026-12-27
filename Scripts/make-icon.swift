@@ -1,6 +1,6 @@
 // Zeichnet das App-Symbol von Pic to me als PNG mit 1024 × 1024 Pixeln.
 // Aufruf: swift Scripts/make-icon.swift <Ziel.png>. build-app.sh macht daraus mit iconutil die AppIcon.icns.
-// Das Symbol entsteht beim Bauen, damit keine Binärdatei im Repo liegt. Stil wie Scan to me und PDF to me: Verlauf,
+// Das Symbol entsteht beim Bauen, damit keine Binärdatei im Repo liegt. Stil wie Paper to me und PDF to me: Verlauf,
 // weißes Papier, oranges Abzeichen; hier violett mit Foto und Zuschneide-Zeichen. Keine SF Symbols, Apple erlaubt
 // sie nicht in App-Symbolen.
 import AppKit
