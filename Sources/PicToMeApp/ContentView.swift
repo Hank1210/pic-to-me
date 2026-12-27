@@ -6,25 +6,13 @@ struct ContentView: View {
     @State private var isDropTarget = false
 
     var body: some View {
-        ZStack {
-            if let batch = model.batch {
-                BatchView(batch: batch, customPresets: model.customPresets) { model.closeBatch() }
-            } else if let image = model.image {
-                VStack(spacing: 0) {
-                    CropBar(model: model)
-                    Divider()
-                    CropCanvas(model: model, image: image)
-                    Divider()
-                    ResizeBar(model: model)
-                    ExportBar(model: model, settings: model.settings)
-                }
-            } else {
-                EmptyState(isDropTarget: isDropTarget) { model.showOpenPanel() }
-            }
-            if model.isLoading || model.isSaving { ProgressView() }
+        VStack(spacing: 0) {
+            TaskBar(model: model)
+            Divider()
+            content
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .frame(minWidth: 820, minHeight: 520)
+        .frame(minWidth: 820, minHeight: 560)
         .overlay {
             if isDropTarget, model.loaded != nil || model.batch != nil {
                 Rectangle().strokeBorder(Color.accentColor, lineWidth: 4)
@@ -47,22 +35,45 @@ struct ContentView: View {
             Button("OK") {}
         }
     }
+
+    private var content: some View {
+        ZStack {
+            if let batch = model.batch {
+                // Wurde vor der Liste ein anderes Bild bearbeitet, führt ein Knopf dorthin zurück.
+                BatchView(batch: batch, customPresets: model.customPresets,
+                          backToImage: model.loaded != nil && batch.items.count != 1 ? { model.closeBatch() } : nil)
+            } else if let image = model.image {
+                VStack(spacing: 0) {
+                    CropBar(model: model)
+                    Divider()
+                    CropCanvas(model: model, image: image)
+                    Divider()
+                    ResizeBar(model: model)
+                    ExportBar(model: model, settings: model.settings)
+                }
+            } else {
+                EmptyState(task: model.task, isDropTarget: isDropTarget) { model.showOpenPanel() }
+            }
+            if model.isLoading || model.isSaving { ProgressView() }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
 }
 
 /// Großes Ablagefeld, solange kein Bild geöffnet ist.
 struct EmptyState: View {
+    let task: ImageTask
     let isDropTarget: Bool
     let open: () -> Void
 
     var body: some View {
         Button(action: open) {
             VStack(spacing: 12) {
-                Image(systemName: "photo.badge.plus")
+                Image(systemName: task == .crop ? "photo.badge.plus" : "photo.on.rectangle.angled")
                     .font(.system(size: 48, weight: .light))
-                Text(loc("Bild hierher ziehen oder ⌘V", "Drop an image here or press ⌘V"))
+                Text(title)
                     .font(.title2)
-                Text(loc("Mehrere Bilder oder ein Ordner werden zusammen skaliert oder umbenannt. Klicken zum Auswählen.",
-                         "Multiple images or a folder are resized or renamed together. Click to choose."))
+                Text(hint)
                     .font(.callout)
             }
             .foregroundStyle(isDropTarget ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
@@ -76,5 +87,22 @@ struct EmptyState: View {
         }
         .buttonStyle(.plain)
         .padding(24)
+    }
+
+    private var title: String {
+        switch task {
+        case .crop: loc("Bild hierher ziehen oder ⌘V", "Drop an image here or press ⌘V")
+        case .resize: loc("Bilder zum Skalieren hierher ziehen", "Drop images here to resize them")
+        case .rename: loc("Bilder zum Umbenennen hierher ziehen", "Drop images here to rename them")
+        case .both: loc("Bilder zum Skalieren und Umbenennen hierher ziehen", "Drop images here to resize and rename them")
+        }
+    }
+
+    private var hint: String {
+        task == .crop
+            ? loc("Mehrere Bilder oder ein Ordner werden zusammen skaliert oder umbenannt. Klicken zum Auswählen.",
+                  "Multiple images or a folder are resized or renamed together. Click to choose.")
+            : loc("Ein Bild, mehrere oder ein ganzer Ordner. Klicken zum Auswählen.",
+                  "One image, several or a whole folder. Click to choose.")
     }
 }

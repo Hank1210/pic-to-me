@@ -74,6 +74,8 @@ final class ImageModel {
 
     /// Batch-Modus; `nil` beim Einzelbild. Ein zuvor geöffnetes Bild bleibt im Hintergrund erhalten.
     private(set) var batch: BatchModel?
+    /// Gewählte Aufgabe, solange nichts geöffnet ist.
+    var chosenTask = ImageTask.crop
 
     var title: String {
         if let batch { return imageCount(batch.items.count) }
@@ -357,7 +359,8 @@ final class ImageModel {
     /// Batch-Modus; ist er schon offen, kommen sie dazu.
     func open(_ urls: [URL]) async {
         guard let first = urls.first else { return }
-        if batch == nil, urls.count == 1, !ImageFiles.isFolder(first) { return await open(first) }
+        // Ist noch nichts geöffnet, entscheidet die gewählte Aufgabe auch bei einem einzelnen Bild.
+        if batch == nil, urls.count == 1, !ImageFiles.isFolder(first), task == .crop { return await open(first) }
         await openBatch(urls)
     }
 
@@ -391,17 +394,35 @@ final class ImageModel {
         } else {
             let new = BatchModel(saver: saver, rename: renameSettings, history: renameHistory)
             new.add(selection, roots: urls)
-            if let mode { new.use(mode) }
+            if let mode = mode ?? task.batchMode { new.use(mode) }
             batch = new
         }
     }
 
-    /// ⇧⌘R: Umbenennen mit der offenen Liste, dem offenen Bild oder neu gewählten Dateien.
-    func startRenaming() async {
-        if let batch { return batch.use(.rename) }
-        if let sourceURL { return await openBatch([sourceURL], mode: .rename) }
-        let panel = openPanel()
-        if panel.runModal() == .OK { await openBatch(panel.urls, mode: .rename) }
+    /// Vom Batch-Modus zum Zuschneiden, mit dem einzigen Bild der Liste. Lässt es sich nicht lesen, bleibt die Liste.
+    func cropOnlyItem(of batch: BatchModel) async {
+        if let item = batch.items.first, loaded == nil || sourceURL != item.originalURL {
+            let before = imageID
+            // Laden, solange die Liste noch Zugriff auf die Datei hält.
+            await open(item.url)
+            guard imageID != before else { return }
+        }
+        closeBatch()
+    }
+
+    /// Schließt Bild und Liste. Die gewählte Aufgabe bleibt für das nächste Bild; Dateien ändern sich nicht.
+    func startOver() {
+        guard canStartOver else { return }
+        chosenTask = task
+        closeBatch()
+        generation += 1
+        loaded = nil
+        image = nil
+        sourceURL = nil
+        savedFile = nil
+        estimatedBytes = nil
+        clearEdits()
+        resize = .original
     }
 
     /// Nimmt die letzte Umbenennung zurück, auch wenn ihre Liste nicht mehr offen ist.
@@ -431,8 +452,8 @@ final class ImageModel {
 
     func open(_ data: Data) async {
         guard batch == nil else {
-            message = loc("Eingefügte Bilder lassen sich nur einzeln bearbeiten. Schließe dafür zuerst die Liste.",
-                          "Pasted images can only be edited one at a time. Please close the list first.")
+            message = loc("Eingefügte Bilder lassen sich nur einzeln bearbeiten. Beginne dafür zuerst neu (⌘N).",
+                          "Pasted images can only be edited one at a time. Please start over first (⌘N).")
             return
         }
         await load(from: nil) { try LoadedImage.load(from: data) }
@@ -450,6 +471,14 @@ final class ImageModel {
         message = loc("Die Zwischenablage enthält kein Bild.", "The clipboard does not contain an image.")
     }
 
+    private func clearEdits() {
+        edit = ImageEdit()
+        undoStack = []
+        redoStack = []
+        fieldEditIsRecorded = false
+        resetFrame()
+    }
+
     private func load(from url: URL?, _ read: @escaping @Sendable () throws -> LoadedImage) async {
         generation += 1
         let current = generation
@@ -465,11 +494,7 @@ final class ImageModel {
             savedFile = nil
             image = result.image
             sourceURL = url
-            edit = ImageEdit()
-            undoStack = []
-            redoStack = []
-            fieldEditIsRecorded = false
-            resetFrame()
+            clearEdits()
             applyRememberedPreset()
         case .failure(let error):
             // Das bisherige Bild bleibt geöffnet.

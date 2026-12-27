@@ -17,6 +17,9 @@ All notable user-facing changes to Pic to me are documented here. The format fol
 
 ### Changed
 
+- The tasks Crop, Resize, Rename and Resize + Rename are always visible at the top of the window and in the new "Task"
+  menu. You can choose one before you open an image, also for a single image, and switch later.
+- "Start Over" (⌘N) closes the image or list so that you can begin with a new one.
 - "Reset" now also works after cropping: it brings back the whole image. ⌘Z restores the crop.
 
 ### Known limits

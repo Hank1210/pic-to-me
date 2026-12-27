@@ -7,7 +7,8 @@ import SwiftUI
 struct BatchView: View {
     @Bindable var batch: BatchModel
     let customPresets: [SizePreset]
-    let close: () -> Void
+    /// `nil`, wenn kein anderes Bild geöffnet war.
+    let backToImage: (() -> Void)?
     @State private var selection = Set<BatchItem.ID>()
 
     var body: some View {
@@ -58,18 +59,12 @@ struct BatchView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
-            Picker(loc("Modus", "Mode"), selection: Binding(get: { batch.mode }, set: { batch.use($0) })) {
-                Text(loc("Skalieren", "Resize")).tag(BatchMode.resize)
-                Text(loc("Umbenennen", "Rename")).tag(BatchMode.rename)
-                Text(loc("Beides", "Both")).tag(BatchMode.both)
+            if let backToImage {
+                Button(loc("Zurück zum Bild", "Back to Image"), action: backToImage)
+                    .help(loc("Liste schließen und das vorher geöffnete Bild weiter bearbeiten",
+                              "Close the list and continue with the image you opened before"))
+                    .disabled(batch.isRunning)
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
-            .disabled(batch.isRunning)
-            Spacer(minLength: 0)
-            Button(loc("Liste schließen", "Close List"), action: close)
-                .disabled(batch.isRunning)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)

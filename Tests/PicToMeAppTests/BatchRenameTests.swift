@@ -209,7 +209,7 @@ final class BatchRenameTests: XCTestCase {
         try write("a.jpg")
         let model = makeModel()
         await model.open([folder.appendingPathComponent("a.jpg")])
-        await model.startRenaming()
+        await model.use(.rename)
         let batch = try XCTUnwrap(model.batch)
         XCTAssertEqual(batch.mode, .rename)
         await batch.loadPreviews()

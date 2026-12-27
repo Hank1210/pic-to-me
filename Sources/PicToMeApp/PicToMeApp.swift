@@ -14,6 +14,7 @@ struct PicToMeApp: App {
             CommandGroup(replacing: .newItem) { FileCommands(model: delegate.model) }
             CommandGroup(replacing: .undoRedo) { UndoCommands(model: delegate.model) }
             CommandGroup(replacing: .pasteboard) { PasteboardCommands(model: delegate.model) }
+            CommandMenu(loc("Aufgabe", "Task")) { TaskCommands(model: delegate.model) }
             CommandMenu(loc("Bild", "Image")) { ImageCommands(model: delegate.model) }
         }
 
@@ -27,6 +28,9 @@ private struct FileCommands: View {
     let model: ImageModel
 
     var body: some View {
+        Button(loc("Neu beginnen", "Start Over")) { model.startOver() }
+            .keyboardShortcut("n")
+            .disabled(!model.canStartOver)
         Button(loc("Öffnen …", "Open…")) { model.showOpenPanel() }.keyboardShortcut("o")
         Divider()
         Group {
@@ -42,8 +46,6 @@ private struct FileCommands: View {
         }
         .disabled((model.image == nil && model.batch == nil) || model.isSaving)
         Divider()
-        Button(loc("Umbenennen …", "Rename…")) { Task { await model.startRenaming() } }
-            .keyboardShortcut("r", modifiers: [.command, .shift])
         Button(undoTitle) { Task { await model.undoLastRename() } }
             .disabled(model.renameHistory.last == nil || model.batch?.isRunning == true)
     }
