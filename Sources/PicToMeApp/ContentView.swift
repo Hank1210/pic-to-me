@@ -29,7 +29,7 @@ struct ContentView: View {
         }
         .animation(.easeOut(duration: 0.2), value: model.savedFile)
         .contentShape(Rectangle())
-        .onDrop(of: ImageDrop.types, isTargeted: $isDropTarget) { ImageDrop.handle($0, model: model) }
+        .onDrop(of: ImageDrop.types, delegate: ImageDrop(model: model, isTargeted: $isDropTarget))
         .navigationTitle(model.title)
         .navigationSubtitle(Text(verbatim: model.sizeText))
         .alert(model.message ?? "", isPresented: Binding(get: { model.message != nil },

@@ -8,6 +8,8 @@ All notable user-facing changes to Pic to me are documented here. The format fol
 
 ### Fixed
 
+- Images dragged from the Finder are opened as files again. Before, they could be treated like pasted images: the tasks
+  "Resize", "Rename" and "Resize + Rename" stayed disabled, and only the first of several images was opened.
 - Images without a file, for example pasted screenshots or images dragged from a browser, can now be resized with the
   "Resize" task right away. Choosing "Resize" before you paste an image is kept.
 - After you save such an image, "Rename" and "Resize + Rename" work with the saved copy. Before, they stayed disabled.

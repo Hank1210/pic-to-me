@@ -1,25 +1,35 @@
-import Foundation
+import SwiftUI
 import UniformTypeIdentifiers
 
 /// Holt Dateien oder Bilddaten aus einem Drag & Drop.
-enum ImageDrop {
+struct ImageDrop: DropDelegate {
     static let types: [UTType] = [.fileURL, .image]
 
-    @MainActor
-    static func handle(_ providers: [NSItemProvider], model: ImageModel) -> Bool {
-        let files = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
+    let model: ImageModel
+    @Binding var isTargeted: Bool
+
+    func dropEntered(info: DropInfo) { isTargeted = true }
+    func dropExited(info: DropInfo) { isTargeted = false }
+
+    func performDrop(info: DropInfo) -> Bool {
+        isTargeted = false
+        // Dateien einzeln abfragen: Zusammen mit `.image` liefert macOS auch für Dateien nur die Bilddaten, und das
+        // Bild hätte weder Namen noch Ordner.
+        let files = info.itemProviders(for: [.fileURL])
+            .filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
         if !files.isEmpty {
             Task {
                 var urls: [URL] = []
-                for file in files { if let url = await url(from: file) { urls.append(url) } }
+                for file in files { if let url = await Self.url(from: file) { urls.append(url) } }
                 await model.open(urls)
             }
             return true
         }
         // Aus Browsern und anderen Apps kommt das Bild ohne Datei.
-        guard let image = providers.first(where: { $0.hasItemConformingToTypeIdentifier(UTType.image.identifier) })
+        guard let image = info.itemProviders(for: [.image])
+            .first(where: { $0.hasItemConformingToTypeIdentifier(UTType.image.identifier) })
         else { return false }
-        Task { if let data = await data(from: image) { await model.open(data) } }
+        Task { if let data = await Self.data(from: image) { await model.open(data) } }
         return true
     }
 
