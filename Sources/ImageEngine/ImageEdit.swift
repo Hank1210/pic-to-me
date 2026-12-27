@@ -26,6 +26,9 @@ public struct ImageEdit: Equatable, Sendable {
         crop = aligned.offsetBy(dx: origin.x, dy: origin.y)
     }
 
+    /// Hebt den Zuschnitt auf; die Drehung bleibt.
+    public mutating func removeCrop() { crop = nil }
+
     public mutating func rotate(_ rotation: Rotation, source: PixelSize) {
         crop = crop.map { CropGeometry.rotated($0, in: turnedSize(source), rotation) }
         quarterTurns = (quarterTurns + (rotation == .right ? 1 : 3)) % 4

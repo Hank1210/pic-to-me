@@ -90,7 +90,11 @@ final class ImageModel {
 
     /// `true`, wenn der Rahmen kleiner als das Bild ist, Übernehmen also etwas bewirkt.
     var canCrop: Bool { size.map { cropFrame != $0.bounds } ?? false }
-    var canResetCrop: Bool { canCrop || ratio != .free }
+    /// Rahmen oder Seitenverhältnis sind verändert, aber noch nicht übernommen.
+    private var hasPendingFrame: Bool { canCrop || ratio != .free }
+    var canResetCrop: Bool { hasPendingFrame || edit.isCropped }
+    /// `true`, wenn Zurücksetzen das ganze Bild zurückholt und nicht nur den Rahmen.
+    var resetRestoresImage: Bool { !hasPendingFrame && edit.isCropped }
     /// Frei und 1:1 haben kein Hoch- oder Querformat.
     var canToggleOrientation: Bool { image != nil && ratio != .free && ratio != .square }
 
@@ -124,9 +128,14 @@ final class ImageModel {
         }
     }
 
+    /// Setzt zuerst den Rahmen zurück. Ist er unverändert, hebt es den übernommenen Zuschnitt auf; Drehung und
+    /// Zielgröße bleiben, und ⌘Z holt den Zuschnitt wieder.
     func resetCrop() {
         guard image != nil else { return }
-        resetFrame()
+        guard resetRestoresImage else { return resetFrame() }
+        var next = edit
+        next.removeCrop()
+        change(to: next) { $0.resetFrame() }
     }
 
     func rotate(_ rotation: Rotation) {

@@ -181,6 +181,38 @@ final class ImageModelTests: XCTestCase {
         XCTAssertFalse(model.canRedo)
     }
 
+    func testResetRemovesTheAppliedCropInASecondStep() async throws {
+        let model = try await model(width: 400, height: 300)
+        XCTAssertFalse(model.canResetCrop)
+        // Zweimal zugeschnitten und dazwischen gedreht: Zurücksetzen geht bis zum ganzen Bild.
+        model.select(.square)
+        model.applyCrop()
+        model.rotate(.right)
+        model.select(.sixteenNine)
+        model.applyCrop()
+        model.usePreset(longerSide: 100)
+        let cropped = model.size
+
+        // Erste Stufe: nur der neue Rahmen, der übernommene Zuschnitt bleibt.
+        model.select(.square)
+        XCTAssertFalse(model.resetRestoresImage)
+        model.resetCrop()
+        XCTAssertEqual(model.size, cropped)
+        XCTAssertFalse(model.canCrop)
+
+        // Zweite Stufe: das ganze Bild, weiterhin gedreht und mit der gewählten Größe.
+        XCTAssertTrue(model.resetRestoresImage)
+        model.resetCrop()
+        XCTAssertEqual(model.size, PixelSize(width: 300, height: 400))
+        XCTAssertEqual(model.cropFrame, CGRect(x: 0, y: 0, width: 300, height: 400))
+        XCTAssertEqual(model.outputSize, PixelSize(width: 75, height: 100))
+        XCTAssertFalse(model.canResetCrop)
+
+        model.undo()
+        XCTAssertEqual(model.size, cropped)
+        XCTAssertTrue(model.canResetCrop)
+    }
+
     func testNewChangeClearsRedoAndNewImageClearsHistory() async throws {
         let model = try await model(width: 400, height: 300)
         model.rotate(.right)

@@ -28,7 +28,10 @@ struct CropBar: View {
 
             Button(loc("Zurücksetzen", "Reset")) { model.resetCrop() }
                 .keyboardShortcut(model.isEditingField ? nil : .cancelAction)
-                .help(loc("Rahmen zurücksetzen (Esc)", "Reset the frame (Esc)"))
+                .help(model.resetRestoresImage
+                      ? loc("Zuschnitt aufheben und das ganze Bild zeigen (Esc)",
+                            "Remove the crop and show the whole image (Esc)")
+                      : loc("Rahmen zurücksetzen (Esc)", "Reset the frame (Esc)"))
                 .disabled(!model.canResetCrop)
             Button(loc("Zuschneiden", "Crop")) { model.applyCrop() }
                 .keyboardShortcut(model.isEditingField ? nil : .defaultAction)

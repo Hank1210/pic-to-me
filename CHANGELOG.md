@@ -15,6 +15,10 @@ All notable user-facing changes to Pic to me are documented here. The format fol
 - The app now contains the encoder of libwebp 1.6.0. Its license texts are included in the app and listed in
   [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
+### Changed
+
+- "Reset" now also works after cropping: it brings back the whole image. ⌘Z restores the crop.
+
 ### Known limits
 
 - WebP allows at most 16383 pixels per side. The app shows a message if an image is larger.
