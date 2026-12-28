@@ -4,7 +4,23 @@ All notable user-facing changes to Pic to me are documented here. The format fol
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version numbers follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.2.0] - 2026-12-28
+
+### Added
+
+- New window design, turned on by default: recent images in a sidebar, the image in the middle, the settings of the
+  current task in an inspector on the right, and a status bar with the image size. To go back to the previous design,
+  turn off "New design" in the settings (⌘,).
+- Zoom in the new design: with the trackpad, the controls in the status bar or ⌘+, ⌘− and ⌘9 (fit in window).
+- Recent images in the sidebar. The list is kept by macOS; "Clear List" empties it. Only images opened one at a time are
+  added.
+- The toolbar of the new design can be customized with View → Customize Toolbar. The task switch and the main button
+  always stay visible.
+
+### Changed
+
+- In the new design the settings are split into the tabs "General" and "Saving".
+- The window of the new design is at least 1100 × 640 points in size.
 
 ### Fixed
 
