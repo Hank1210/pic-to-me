@@ -22,26 +22,28 @@ final class DesignTests: XCTestCase {
         Localization.current = before
     }
 
-    func testNewDesignIsOffByDefault() {
+    func testNewDesignIsOnByDefault() {
         let shell = ToMeShellState(defaults: defaults)
-        XCTAssertFalse(shell.usesNewDesign)
+        XCTAssertTrue(shell.usesNewDesign)
         XCTAssertTrue(shell.showsSidebar)
         XCTAssertTrue(shell.showsInspector)
     }
 
-    func testLaunchArgumentTurnsNewDesignOn() {
+    func testLaunchArgumentSwitchesDesign() {
         // Startparameter kommen als Text an.
         defaults.set("YES", forKey: "toMeNewDesign")
         XCTAssertTrue(ToMeShellState(defaults: defaults).usesNewDesign)
+        defaults.set("NO", forKey: "toMeNewDesign")
+        XCTAssertFalse(ToMeShellState(defaults: defaults).usesNewDesign)
     }
 
     func testRemembersChoices() {
         let shell = ToMeShellState(defaults: defaults)
-        shell.usesNewDesign = true
+        shell.usesNewDesign = false
         shell.showsSidebar = false
         shell.showsInspector = false
         let next = ToMeShellState(defaults: defaults)
-        XCTAssertTrue(next.usesNewDesign)
+        XCTAssertFalse(next.usesNewDesign)
         XCTAssertFalse(next.showsSidebar)
         XCTAssertFalse(next.showsInspector)
     }
