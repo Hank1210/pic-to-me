@@ -194,6 +194,21 @@ final class DesignTests: XCTestCase {
         }
     }
 
+    /// Sehr großes Fenster, mit und ohne Seitenleiste und Inspektor.
+    func testRendersHugeWindow() async throws {
+        let model = ImageModel(defaults: defaults)
+        await model.open(try example())
+        for showsSides in [false, true] {
+            let shell = makeShell()
+            shell.showsSidebar = showsSides
+            shell.showsInspector = showsSides
+            let size = CGSize(width: 2560, height: 1400)
+            let picture = try render(DesignView(model: model, shell: shell), .aqua, size)
+            XCTAssertEqual(picture.size, size)
+            try save(picture, "huge-\(showsSides ? "sides" : "plain")")
+        }
+    }
+
     /// Fest bleiben die Teile, an denen Kürzel hängen; alles andere lässt sich entfernen.
     func testToolbarIsCustomizable() async throws {
         let model = ImageModel(defaults: defaults)
@@ -201,6 +216,7 @@ final class DesignTests: XCTestCase {
         _ = try render(DesignView(model: model, shell: makeShell()), .aqua) { window in
             let toolbar = try XCTUnwrap(window.toolbar)
             XCTAssertTrue(toolbar.allowsUserCustomization)
+            XCTAssertTrue(toolbar.autosavesConfiguration)
             let ids = toolbar.items.map(\.itemIdentifier.rawValue)
             for id in ["startOver", "tasks", "rotateLeft", "rotateRight", "settings", "inspector", "main"] {
                 XCTAssertTrue(ids.contains { $0.hasSuffix(id) }, "\(id) fehlt in \(ids)")

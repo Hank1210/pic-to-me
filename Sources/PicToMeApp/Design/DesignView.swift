@@ -29,10 +29,12 @@ struct DesignView: View {
                 if url.standardizedFileURL != openedFile?.standardizedFileURL { Task { await model.open([url]) } }
             }
         } canvas: {
-            canvas(plan)
+            ZStack { canvas(plan) }
+                .animation(ToMeTokens.fade, value: contentKind)
                 .overlay {
-                    if isDropTarget { Rectangle().strokeBorder(Color.accentColor, lineWidth: 4) }
+                    if isDropTarget { Rectangle().strokeBorder(Color.accentColor, lineWidth: 4).transition(.opacity) }
                 }
+                .animation(ToMeTokens.fade, value: isDropTarget)
         } inspector: {
             DesignInspector(model: model, plan: plan)
         } status: {
@@ -68,9 +70,12 @@ struct DesignView: View {
 
     // MARK: Arbeitsfläche
 
+    private enum ContentKind { case empty, image, list }
+    private var contentKind: ContentKind { model.batch != nil ? .list : model.image != nil ? .image : .empty }
+
     @ViewBuilder private func canvas(_ plan: RenamePlan?) -> some View {
         if let batch = model.batch {
-            DesignBatchList(batch: batch, plan: plan)
+            DesignBatchList(batch: batch, plan: plan).transition(.opacity)
         } else if let image = model.image {
             let pixels = CGSize(width: image.width, height: image.height)
             ToMeZoomCanvas(zoom: shell.zoom, pixels: pixels, margin: CropCanvas.margin) { rect in
@@ -79,12 +84,14 @@ struct DesignView: View {
             }
                 .safeAreaInset(edge: .bottom, spacing: 0) { if !model.isResizingOnly { cropBar } }
                 .background(Color(nsColor: .underPageBackgroundColor))
+                .transition(.opacity)
         } else {
             ToMeEmptyState(symbol: "photo.on.rectangle.angled", text: model.task.dropText,
                            buttonTitle: model.task == .crop ? loc("Bild wählen …", "Choose Image…")
                                                             : loc("Bilder wählen …", "Choose Images…")) {
                 model.showOpenPanel()
             }
+            .transition(.opacity)
         }
     }
 
