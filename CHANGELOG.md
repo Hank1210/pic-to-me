@@ -13,6 +13,8 @@ All notable user-facing changes to Pic to me are documented here. The format fol
 - Images without a file, for example pasted screenshots or images dragged from a browser, can now be resized with the
   "Resize" task right away. Choosing "Resize" before you paste an image is kept.
 - After you save such an image, "Rename" and "Resize + Rename" work with the saved copy. Before, they stayed disabled.
+- The window opens again after the app was ended unexpectedly, for example by a crash or "Force Quit" while it was in the
+  background. Before, the app could start without showing its window.
 
 ## [1.1.0] - 2026-12-27
 
