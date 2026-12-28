@@ -32,6 +32,11 @@ All notable user-facing changes to Pic to me are documented here. The format fol
 - The window opens again after the app was ended unexpectedly, for example by a crash or "Force Quit" while it was in the
   background. Before, the app could start without showing its window.
 
+### Known limits
+
+- The new design has not been tested on macOS 14 yet. If something does not work there, turn off "New design" in the
+  settings (⌘,).
+
 ## [1.1.0] - 2026-12-27
 
 ### Added
