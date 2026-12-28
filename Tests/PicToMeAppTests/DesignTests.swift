@@ -166,6 +166,89 @@ final class DesignTests: XCTestCase {
         XCTAssertTrue(recents.urls.isEmpty)
     }
 
+    func testZoomSteps() {
+        let zoom = ToMeZoom()
+        zoom.fitLevel = 0.6
+        XCTAssertTrue(zoom.isFitting)
+        zoom.zoomIn()
+        XCTAssertEqual(zoom.current, 0.75)
+        zoom.zoomOut()
+        XCTAssertNil(zoom.level, "Kleiner als eingepasst gibt es nicht")
+        zoom.use(100)
+        XCTAssertEqual(zoom.current, 8)
+        XCTAssertFalse(zoom.canZoomIn)
+        zoom.zoomIn()
+        XCTAssertEqual(zoom.current, 8)
+        // Wird das Fenster größer als die gewählte Stufe, füllt das Bild es trotzdem.
+        zoom.use(0.75)
+        zoom.fitLevel = 0.9
+        XCTAssertEqual(zoom.current, 0.9)
+        XCTAssertTrue(zoom.isFitting)
+    }
+
+    /// Vergrößern hält die Mitte, ein übernommener Zuschnitt zeigt wieder alles.
+    func testZoomKeepsTheCenter() async throws {
+        let model = ImageModel(defaults: defaults)
+        await model.open(try example())
+        let shell = ToMeShellState(defaults: defaults)
+        var corner = CGPoint.zero
+        let picture = try render(DesignView(model: model, shell: shell), .aqua) { window in
+            func settle() { RunLoop.main.run(until: Date().addingTimeInterval(0.3)) }
+            let canvas = try XCTUnwrap(Self.canvas(in: window.contentView))
+            @MainActor func center() -> CGPoint {
+                let visible = canvas.contentView.bounds, image = canvas.imageRect
+                return CGPoint(x: (visible.midX - image.minX) / image.width, y: (visible.midY - image.minY) / image.height)
+            }
+            settle()
+            XCTAssertTrue(shell.zoom.isFitting)
+            XCTAssertEqual(canvas.documentView?.frame.size, canvas.bounds.size)
+            shell.zoom.use(4)
+            settle()
+            XCTAssertEqual(canvas.imageRect.width, 1800 * 4 / window.backingScaleFactor, accuracy: 0.01)
+            XCTAssertEqual(center().x, 0.5, accuracy: 0.001)
+            XCTAssertEqual(center().y, 0.5, accuracy: 0.001)
+
+            canvas.contentView.scroll(to: CGPoint(x: canvas.contentView.bounds.minX + 300, y: canvas.contentView.bounds.minY - 200))
+            let moved = center()
+            shell.zoom.use(8)
+            settle()
+            XCTAssertEqual(center().x, moved.x, accuracy: 0.001)
+            XCTAssertEqual(center().y, moved.y, accuracy: 0.001)
+
+            model.select(.square)
+            model.applyCrop()
+            settle()
+            XCTAssertTrue(shell.zoom.isFitting)
+            XCTAssertEqual(canvas.documentView?.frame.size, canvas.bounds.size)
+
+            XCTAssertEqual(canvas.contentView.bounds.origin, .zero)
+
+            shell.zoom.use(2)
+            settle()
+            XCTAssertEqual(center().x, 0.5, accuracy: 0.001)
+            XCTAssertEqual(center().y, 0.5, accuracy: 0.001)
+
+            canvas.contentView.scroll(to: .zero)
+            settle()
+            let place = canvas.convert(canvas.bounds, to: nil)
+            corner = CGPoint(x: place.minX, y: window.frame.height - place.maxY)
+        }
+        try save(picture, "zoomed")
+        // Auch gezeichnet muss das Bild dort liegen: oben links erst der graue Rand, dann das Bild.
+        func green(_ x: CGFloat, _ y: CGFloat) throws -> CGFloat {
+            let density = CGFloat(picture.pixelsWide) / picture.size.width
+            return try XCTUnwrap(picture.colorAt(x: Int(x * density), y: Int(y * density))?.usingColorSpace(.sRGB)).greenComponent
+        }
+        XCTAssertGreaterThan(try green(corner.x + 12, corner.y + 12), 0.9)
+        XCTAssertLessThan(try green(corner.x + 60, corner.y + 60), 0.8)
+    }
+
+    private static func canvas(in view: NSView?) -> ToMeZoomScrollView? {
+        guard let view else { return nil }
+        if let canvas = view as? ToMeZoomScrollView { return canvas }
+        return view.subviews.lazy.compactMap { canvas(in: $0) }.first
+    }
+
     /// Die Seitenleiste einzeln, aus demselben Grund wie der Inspektor.
     func testRendersSidebar() throws {
         let recents = ToMeRecents()

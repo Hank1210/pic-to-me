@@ -6,31 +6,14 @@ import SwiftUI
 struct CropCanvas: View {
     let model: ImageModel
     let image: CGImage
-    /// Leichter Schatten unter dem Bild, im neuen Design.
-    var hasShadow = false
     @Environment(\.displayScale) private var displayScale
 
     /// Rand um das Bild; darin liegen die äußere Hälfte der Griffe und die Größenanzeige.
-    private static let margin: CGFloat = 36
+    static let margin: CGFloat = 36
 
     var body: some View {
         GeometryReader { geometry in
-            let shown = imageRect(in: geometry.size)
-            ZStack(alignment: .topLeading) {
-                Image(decorative: image, scale: 1)
-                    .resizable()
-                    .interpolation(.high)
-                    .frame(width: shown.width, height: shown.height)
-                    .shadow(color: .black.opacity(hasShadow ? 0.25 : 0), radius: 6, y: 2)
-                    .offset(x: shown.minX, y: shown.minY)
-                if !model.isResizingOnly {
-                    CropOverlay(model: model, imageRect: shown, scale: shown.width / CGFloat(image.width))
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .contentShape(Rectangle())
-            // Wie beim Zuschneiden: Ein Klick ins Bild beendet die Eingabe in einem Zahlenfeld.
-            .onTapGesture { NSApp.keyWindow?.makeFirstResponder(nil) }
+            CropScene(model: model, image: image, imageRect: imageRect(in: geometry.size))
         }
     }
 
@@ -40,6 +23,38 @@ struct CropCanvas: View {
                                     1 / displayScale))
         return CGRect(x: (view.width - width * scale) / 2, y: (view.height - height * scale) / 2,
                       width: width * scale, height: height * scale)
+    }
+}
+
+/// Bild und Zuschnitt-Rahmen an einer vorgegebenen Stelle der Ansicht.
+struct CropScene: View {
+    let model: ImageModel
+    let image: CGImage
+    let imageRect: CGRect
+    /// Leichter Schatten unter dem Bild, im neuen Design.
+    var hasShadow = false
+    /// Stark vergrößert sollen einzelne Pixel zu sehen sein.
+    var showsPixels = false
+
+    var body: some View {
+        // Das Bild liegt als Überlagerung: Vergrößert ist es größer als die Ansicht und darf sie nicht mitwachsen lassen.
+        Color.clear
+            .overlay(alignment: .topLeading) {
+                Image(decorative: image, scale: 1)
+                    .resizable()
+                    .interpolation(showsPixels ? .none : .high)
+                    .frame(width: imageRect.width, height: imageRect.height)
+                    .shadow(color: .black.opacity(hasShadow ? 0.25 : 0), radius: 6, y: 2)
+                    .offset(x: imageRect.minX, y: imageRect.minY)
+            }
+            .overlay {
+                if !model.isResizingOnly {
+                    CropOverlay(model: model, imageRect: imageRect, scale: imageRect.width / CGFloat(image.width))
+                }
+            }
+            .contentShape(Rectangle())
+            // Wie beim Zuschneiden: Ein Klick ins Bild beendet die Eingabe in einem Zahlenfeld.
+            .onTapGesture { NSApp.keyWindow?.makeFirstResponder(nil) }
     }
 }
 

@@ -37,11 +37,20 @@ struct DesignView: View {
             DesignInspector(model: model, plan: plan)
         } status: {
             DesignStatus(model: model, plan: plan)
+        } statusTools: {
+            if model.image != nil, model.batch == nil {
+                ToMeZoomControl(zoom: shell.zoom, texts: .init(
+                    zoom: loc("Zoom", "Zoom"), zoomIn: loc("Vergrößern (⌘+)", "Zoom in (⌘+)"),
+                    zoomOut: loc("Verkleinern (⌘−)", "Zoom out (⌘−)"), fit: loc("Einpassen", "Fit in Window")))
+            }
         }
         .onDrop(of: ImageDrop.types, delegate: ImageDrop(model: model, isTargeted: $isDropTarget))
         .toolbar { toolbar(plan) }
         .onAppear { shell.recents.reload() }
         .onChange(of: openedFile, initial: true) { if let openedFile { shell.recents.note(openedFile) } }
+        // Ein anderes Bild oder ein übernommener Zuschnitt ist zuerst wieder ganz zu sehen.
+        .onChange(of: model.imageID) { shell.zoom.fit() }
+        .onChange(of: model.size) { shell.zoom.fit() }
         .task(id: model.exportKey) { await model.updateEstimate() }
         .alert(model.message ?? "", isPresented: Binding(get: { model.message != nil },
                                                         set: { if !$0 { model.message = nil } })) {
@@ -63,7 +72,11 @@ struct DesignView: View {
         if let batch = model.batch {
             DesignBatchList(batch: batch, plan: plan)
         } else if let image = model.image {
-            CropCanvas(model: model, image: image, hasShadow: true)
+            let pixels = CGSize(width: image.width, height: image.height)
+            ToMeZoomCanvas(zoom: shell.zoom, pixels: pixels, margin: CropCanvas.margin) { rect in
+                CropScene(model: model, image: image, imageRect: rect, hasShadow: true,
+                          showsPixels: rect.width > pixels.width)
+            }
                 .safeAreaInset(edge: .bottom, spacing: 0) { if !model.isResizingOnly { cropBar } }
                 .background(Color(nsColor: .underPageBackgroundColor))
         } else {
@@ -202,8 +215,9 @@ struct DesignBatchList: View {
     }
 }
 
-/// Seitenleiste und Inspektor im Menü „Darstellung“. Ohne neues Design leer.
+/// Seitenleiste, Inspektor und Zoom im Menü „Darstellung“. Ohne neues Design leer.
 struct ShellCommands: View {
+    let model: ImageModel
     let shell: ToMeShellState
 
     var body: some View {
@@ -214,6 +228,20 @@ struct ShellCommands: View {
             Button(shell.showsInspector ? loc("Inspektor ausblenden", "Hide Inspector")
                                         : loc("Inspektor einblenden", "Show Inspector")) { shell.showsInspector.toggle() }
                 .keyboardShortcut("i", modifiers: [.command, .option])
+            Divider()
+            Group {
+                Button(loc("Vergrößern", "Zoom In")) { shell.zoom.zoomIn() }
+                    .keyboardShortcut("+")
+                    .disabled(!shell.zoom.canZoomIn)
+                Button(loc("Verkleinern", "Zoom Out")) { shell.zoom.zoomOut() }
+                    .keyboardShortcut("-")
+                    .disabled(shell.zoom.isFitting)
+                // ⌘0 bis ⌘6 gehören den Bildgrößen.
+                Button(loc("Einpassen", "Fit in Window")) { shell.zoom.fit() }
+                    .keyboardShortcut("9")
+                    .disabled(shell.zoom.isFitting)
+            }
+            .disabled(model.image == nil || model.batch != nil)
         }
     }
 }

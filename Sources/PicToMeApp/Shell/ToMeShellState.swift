@@ -16,6 +16,8 @@ final class ToMeShellState {
     }
 
     let recents: ToMeRecents
+    /// Gilt nur für das geöffnete Bild und wird nicht gemerkt.
+    let zoom = ToMeZoom()
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard, recents: ToMeRecents? = nil) {

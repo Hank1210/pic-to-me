@@ -1,14 +1,17 @@
 import SwiftUI
 
 /// Leiste am unteren Rand: links Angaben zur Datei, rechts das Abzeichen.
-struct ToMeStatusBar<Content: View>: View {
+struct ToMeStatusBar<Content: View, Trailing: View>: View {
     let badge: ToMeBadge
     @ViewBuilder let content: Content
+    /// Bedienelemente rechts, neben dem Abzeichen.
+    @ViewBuilder let trailing: Trailing
 
     var body: some View {
         HStack(spacing: ToMeTokens.spacing) {
             content
             Spacer(minLength: ToMeTokens.spacing)
+            trailing
             Label { Text(verbatim: badge.title) } icon: { Image(systemName: badge.symbol) }
                 .help(badge.help)
         }

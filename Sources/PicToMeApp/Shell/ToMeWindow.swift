@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Das gemeinsame Fenster: Seitenleiste, Arbeitsfläche mit Statusleiste, Inspektor. Die Toolbar gehört zur Arbeitsfläche
 /// und kommt über `.toolbar` am Inhalt herein.
-struct ToMeWindow<Sidebar: View, Canvas: View, Inspector: View, Status: View>: View {
+struct ToMeWindow<Sidebar: View, Canvas: View, Inspector: View, Status: View, StatusTools: View>: View {
     @Bindable var state: ToMeShellState
     let title: String
     let subtitle: String
@@ -11,6 +11,7 @@ struct ToMeWindow<Sidebar: View, Canvas: View, Inspector: View, Status: View>: V
     @ViewBuilder let canvas: Canvas
     @ViewBuilder let inspector: Inspector
     @ViewBuilder let status: Status
+    @ViewBuilder let statusTools: StatusTools
 
     var body: some View {
         NavigationSplitView(columnVisibility: sidebarVisibility) {
@@ -21,7 +22,7 @@ struct ToMeWindow<Sidebar: View, Canvas: View, Inspector: View, Status: View>: V
         } detail: {
             VStack(spacing: 0) {
                 canvas.frame(maxWidth: .infinity, maxHeight: .infinity)
-                ToMeStatusBar(badge: badge) { status }
+                ToMeStatusBar(badge: badge) { status } trailing: { statusTools }
             }
             .frame(minWidth: ToMeTokens.minimumCanvasWidth)
             .navigationTitle(title)

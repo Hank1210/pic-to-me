@@ -14,7 +14,7 @@ struct PicToMeApp: App {
             CommandGroup(replacing: .newItem) { FileCommands(model: delegate.model) }
             CommandGroup(replacing: .undoRedo) { UndoCommands(model: delegate.model) }
             CommandGroup(replacing: .pasteboard) { PasteboardCommands(model: delegate.model) }
-            CommandGroup(replacing: .sidebar) { ShellCommands(shell: delegate.shell) }
+            CommandGroup(replacing: .sidebar) { ShellCommands(model: delegate.model, shell: delegate.shell) }
             CommandMenu(loc("Aufgabe", "Task")) { TaskCommands(model: delegate.model) }
             CommandMenu(loc("Bild", "Image")) { ImageCommands(model: delegate.model) }
         }
