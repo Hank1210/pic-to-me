@@ -3,6 +3,7 @@ import AppKit
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = ImageModel()
+    let shell = ToMeShellState(recents: ToMeRecents(store: .system))
     /// `false`, wenn die App nur für einen Dienst gestartet wurde und das Fenster verborgen bleibt.
     private var showsWindow = true
     private var wasAskedToOpen = false
@@ -11,12 +12,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         becameIdle: { [unowned self] in if !showsWindow { NSApp.terminate(nil) } })
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let isDefaultLaunch = notification.userInfo?[NSApplication.launchIsDefaultUserInfoKey] as? Bool ?? true
-        if !isDefaultLaunch, !wasAskedToOpen {
+        if Self.isServiceLaunch(NSAppleEventManager.shared().currentAppleEvent), !wasAskedToOpen {
             showsWindow = false
             mainWindow?.orderOut(nil)
         }
         NSApp.servicesProvider = services
+    }
+
+    /// Ob macOS die App nur für einen Dienst gestartet hat. `launchIsDefaultUserInfoKey` reicht dafür nicht: Es ist auch
+    /// `false`, wenn die App zuvor im Hintergrund abgestürzt ist oder sofort beendet wurde; das Fenster bliebe verborgen.
+    static func isServiceLaunch(_ event: NSAppleEventDescriptor?) -> Bool {
+        event?.paramDescriptor(forKeyword: AEKeyword(keyAEPropData))?.enumCodeValue == OSType(keyAELaunchedAsServiceItem)
     }
 
     /// „Öffnen mit“ im Finder und Ziehen auf das Dock-Symbol.

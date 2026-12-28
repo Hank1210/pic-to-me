@@ -7,19 +7,20 @@ struct PicToMeApp: App {
 
     var body: some Scene {
         Window(AppIdentity.name, id: "main") {
-            ContentView(model: delegate.model)
+            MainView(model: delegate.model, shell: delegate.shell)
         }
-        .defaultSize(width: 960, height: 680)
+        .defaultSize(delegate.shell.usesNewDesign ? ToMeTokens.defaultWindow : CGSize(width: 960, height: 680))
         .commands {
             CommandGroup(replacing: .newItem) { FileCommands(model: delegate.model) }
             CommandGroup(replacing: .undoRedo) { UndoCommands(model: delegate.model) }
             CommandGroup(replacing: .pasteboard) { PasteboardCommands(model: delegate.model) }
+            CommandGroup(replacing: .sidebar) { ShellCommands(model: delegate.model, shell: delegate.shell) }
             CommandMenu(loc("Aufgabe", "Task")) { TaskCommands(model: delegate.model) }
             CommandMenu(loc("Bild", "Image")) { ImageCommands(model: delegate.model) }
         }
 
         Settings {
-            SettingsView(model: delegate.model, settings: delegate.model.settings)
+            SettingsView(model: delegate.model, settings: delegate.model.settings, shell: delegate.shell)
         }
     }
 }

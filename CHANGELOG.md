@@ -4,7 +4,38 @@ All notable user-facing changes to Pic to me are documented here. The format fol
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version numbers follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.2.0] - 2026-12-28
+
+### Added
+
+- New window design, turned on by default: recent images in a sidebar, the image in the middle, the settings of the
+  current task in an inspector on the right, and a status bar with the image size. To go back to the previous design,
+  turn off "New design" in the settings (⌘,).
+- Zoom in the new design: with the trackpad, the controls in the status bar or ⌘+, ⌘− and ⌘9 (fit in window).
+- Recent images in the sidebar. The list is kept by macOS; "Clear List" empties it. Only images opened one at a time are
+  added.
+- The toolbar of the new design can be customized with View → Customize Toolbar. The task switch and the main button
+  always stay visible.
+
+### Changed
+
+- In the new design the settings are split into the tabs "General" and "Saving".
+- The window of the new design is at least 1100 × 640 points in size.
+
+### Fixed
+
+- Images dragged from the Finder are opened as files again. Before, they could be treated like pasted images: the tasks
+  "Resize", "Rename" and "Resize + Rename" stayed disabled, and only the first of several images was opened.
+- Images without a file, for example pasted screenshots or images dragged from a browser, can now be resized with the
+  "Resize" task right away. Choosing "Resize" before you paste an image is kept.
+- After you save such an image, "Rename" and "Resize + Rename" work with the saved copy. Before, they stayed disabled.
+- The window opens again after the app was ended unexpectedly, for example by a crash or "Force Quit" while it was in the
+  background. Before, the app could start without showing its window.
+
+### Known limits
+
+- The new design has not been tested on macOS 14 yet. If something does not work there, turn off "New design" in the
+  settings (⌘,).
 
 ## [1.1.0] - 2026-12-27
 

@@ -29,6 +29,8 @@ Pic to me is the sister app of [Paper to me](https://github.com/Hank1210/paper-t
 
 - **Location removed.** By default, saved copies contain no metadata such as the place where a photo was taken.
 
+- **Zoom in** to check details while you crop or resize an image.
+
 ### Many images at once
 
 - **Resize a whole folder.** Drop several images or a folder. Images that are already smaller are not enlarged.
@@ -50,6 +52,15 @@ Right-click images or folders and look under "Services":
 - **Rename with Pic to me** opens the rename list with the selected files.
 
 If the entries are missing, turn them on in System Settings → Keyboard → Keyboard Shortcuts → Services.
+
+### Your workspace
+
+- **One window.** Recent images on the left, your image in the middle, all settings for the current task on the right.
+  Both sides can be hidden.
+
+- **Your toolbar.** Choose View → Customize Toolbar to move or remove buttons.
+
+- **Previous design.** If you prefer the old window, turn off "New design" in the settings (⌘,).
 
 ### Safe by design
 
@@ -111,7 +122,8 @@ There is no automatic updater. New versions are published on GitHub Releases; ch
 - **Only folders you allow.** The app can write only to folders that you open in it or allow when it asks.
 
 - **What is stored.** The app keeps your settings, the folders you allowed, and the old and new file names of the last
-  rename so that it can be undone. It stores no images and writes no log.
+  rename so that it can be undone. macOS keeps the list of recently opened images for the app; "Clear List" in the
+  sidebar empties it. The app stores no images and writes no log.
 
 ## Building from source
 

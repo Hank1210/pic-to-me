@@ -11,6 +11,14 @@ final class ImageModel {
     private(set) var image: CGImage?
     /// Quelldatei; `nil` bei eingefügten Bildern.
     private(set) var sourceURL: URL?
+    /// Zuletzt gespeicherte Kopie eines eingefügten Bildes; mit ihr geht auch das Umbenennen.
+    private(set) var savedCopyURL: URL?
+    /// Hält den Zugriff auf den Ordner der Kopie offen, solange das Bild geöffnet ist.
+    @ObservationIgnored private var endCopyAccess: (() -> Void)?
+    /// Die Datei zum geöffneten Bild, falls es eine gibt.
+    var fileURL: URL? { sourceURL ?? savedCopyURL }
+    /// Eingefügtes Bild mit der Aufgabe „Skalieren“: Es bleibt geöffnet, aber ohne Zuschnitt-Rahmen.
+    private(set) var isResizingOnly = false
     /// Kennung des geöffneten Bildes, damit die Größenanzeige Bilder unterscheiden kann.
     private(set) var imageID = 0
     private(set) var isLoading = false
@@ -143,6 +151,17 @@ final class ImageModel {
         var next = edit
         next.removeCrop()
         change(to: next) { $0.resetFrame() }
+    }
+
+    /// Wechselt bei einem eingefügten Bild zwischen Zuschneiden und Skalieren. Ein offener Rahmen wird dabei
+    /// übernommen: Gespeichert würde er ohnehin, und ohne Rahmen wäre das nicht zu sehen.
+    func setResizingOnly(_ isOn: Bool) {
+        if isOn {
+            guard loaded != nil, sourceURL == nil else { return }
+            applyCrop()
+            guard !canCrop else { return }
+        }
+        isResizingOnly = isOn
     }
 
     func rotate(_ rotation: Rotation) {
@@ -329,6 +348,8 @@ final class ImageModel {
         (cropFrame, ratio, orientation) = (snapshot.cropFrame, snapshot.ratio, snapshot.orientation)
         resize = snapshot.resize
         fieldEditIsRecorded = false
+        // Kommt ein offener Rahmen zurück, muss er auch zu sehen sein.
+        if canCrop { isResizingOnly = false }
         return true
     }
 
@@ -407,13 +428,14 @@ final class ImageModel {
 
     /// Vom Batch-Modus zum Zuschneiden, mit dem einzigen Bild der Liste. Lässt es sich nicht lesen, bleibt die Liste.
     func cropOnlyItem(of batch: BatchModel) async {
-        if let item = batch.items.first, loaded == nil || sourceURL != item.originalURL {
+        if let item = batch.items.first, loaded == nil || fileURL != item.originalURL {
             let before = imageID
             // Laden, solange die Liste noch Zugriff auf die Datei hält.
             await open(item.url)
             guard imageID != before else { return }
         }
         closeBatch()
+        isResizingOnly = false
     }
 
     /// Schließt Bild und Liste. Die gewählte Aufgabe bleibt für das nächste Bild; Dateien ändern sich nicht.
@@ -425,6 +447,8 @@ final class ImageModel {
         loaded = nil
         image = nil
         sourceURL = nil
+        forgetCopy()
+        isResizingOnly = false
         savedFile = nil
         estimatedBytes = nil
         clearEdits()
@@ -437,15 +461,35 @@ final class ImageModel {
         guard let record = renameHistory.last else { return }
         let error = await saver.undo(record, history: renameHistory)
         // Das geöffnete Bild kann eine der Dateien sein.
-        if error == nil, let move = record.moves.first(where: { $0.to.path == sourceURL?.path }) { sourceURL = move.from }
+        if error == nil {
+            if let move = record.moves.first(where: { $0.to.path == sourceURL?.path }) { sourceURL = move.from }
+            if let move = record.moves.first(where: { $0.to.path == savedCopyURL?.path }) { savedCopyURL = move.from }
+        }
         message = error ?? loc("Die Dateien haben wieder ihre alten Namen.", "The files have their old names again.")
     }
 
     func closeBatch() {
         // Das Einzelbild im Hintergrund kann inzwischen anders heißen.
         if let sourceURL, let item = batch?.items.first(where: { $0.originalURL == sourceURL }) { self.sourceURL = item.url }
+        if let savedCopyURL, let item = batch?.items.first(where: { $0.originalURL == savedCopyURL }) {
+            self.savedCopyURL = item.url
+        }
         batch?.close()
         batch = nil
+    }
+
+    /// Merkt sich die gespeicherte Kopie eines eingefügten Bildes.
+    func rememberCopy(_ url: URL) {
+        guard loaded != nil, sourceURL == nil else { return }
+        forgetCopy()
+        savedCopyURL = url
+        endCopyAccess = saver.folders.begin(url.deletingLastPathComponent())
+    }
+
+    private func forgetCopy() {
+        endCopyAccess?()
+        endCopyAccess = nil
+        savedCopyURL = nil
     }
 
     private func open(_ url: URL) async {
@@ -462,7 +506,8 @@ final class ImageModel {
                           "Pasted images can only be edited one at a time. Please start over first (⌘N).")
             return
         }
-        await load(from: nil) { try LoadedImage.load(from: data) }
+        // Ohne Datei bleibt das Bild auch beim Skalieren hier geöffnet.
+        await load(from: nil, resizingOnly: task == .resize) { try LoadedImage.load(from: data) }
     }
 
     func paste(from pasteboard: NSPasteboard = .general) async {
@@ -485,7 +530,8 @@ final class ImageModel {
         resetFrame()
     }
 
-    private func load(from url: URL?, _ read: @escaping @Sendable () throws -> LoadedImage) async {
+    private func load(from url: URL?, resizingOnly: Bool = false,
+                      _ read: @escaping @Sendable () throws -> LoadedImage) async {
         generation += 1
         let current = generation
         isLoading = true
@@ -500,6 +546,8 @@ final class ImageModel {
             savedFile = nil
             image = result.image
             sourceURL = url
+            forgetCopy()
+            isResizingOnly = resizingOnly
             clearEdits()
             applyRememberedPreset()
         case .failure(let error):

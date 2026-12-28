@@ -11,11 +11,11 @@ Requirements: a Mac with macOS 14 or later, with Apple silicon or Intel.
 
 1. From the same [GitHub release](https://github.com/Hank1210/pic-to-me/releases), download the zip file
    `Pic-to-me-<version>-Community-macOS.zip` and the `.sha256` file with the same name.
-2. Open Terminal, go to the download folder and check the archive, for example for 1.1.0:
+2. Open Terminal, go to the download folder and check the archive, for example for 1.2.0:
 
    ```sh
    cd ~/Downloads
-   shasum -a 256 -c Pic-to-me-1.1.0-Community-macOS.zip.sha256
+   shasum -a 256 -c Pic-to-me-1.2.0-Community-macOS.zip.sha256
    ```
 
 3. Terminal must report `OK`. Do not install the app if the check fails.
@@ -66,8 +66,10 @@ There is no automatic updater. New versions are published on GitHub Releases.
 
 ## Uninstall
 
-1. Quit Pic to me and move the app from Applications to the Trash.
-2. To remove the app's data as well, delete this folder in the Finder:
+1. If you want to empty the list of recent images, click "Clear List" in the sidebar of the app first. macOS keeps this
+   list, not the app.
+2. Quit Pic to me and move the app from Applications to the Trash.
+3. To remove the app's data as well, delete this folder in the Finder:
    `~/Library/Containers/io.github.pictome.app` (the Finder may show it as "Pic to me").
 
 Your images are not affected.

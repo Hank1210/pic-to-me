@@ -106,4 +106,21 @@ final class FinderServicesTests: XCTestCase {
         XCTAssertNotEqual(error, "")
         XCTAssertFalse(services.isBusy)
     }
+
+    /// Nur ein Start für einen Dienst verbirgt das Fenster, nicht der Start nach einem Absturz.
+    func testRecognizesServiceLaunch() {
+        func launch(_ reason: Int?) -> NSAppleEventDescriptor {
+            let event = NSAppleEventDescriptor(eventClass: AEEventClass(kCoreEventClass), eventID: AEEventID(kAEOpenApplication),
+                                               targetDescriptor: nil, returnID: AEReturnID(kAutoGenerateReturnID),
+                                               transactionID: AETransactionID(kAnyTransactionID))
+            if let reason {
+                event.setParam(.init(enumCode: OSType(reason)), forKeyword: AEKeyword(keyAEPropData))
+            }
+            return event
+        }
+        XCTAssertTrue(AppDelegate.isServiceLaunch(launch(Int(keyAELaunchedAsServiceItem))))
+        XCTAssertFalse(AppDelegate.isServiceLaunch(launch(Int(keyAELaunchedAsLogInItem))))
+        XCTAssertFalse(AppDelegate.isServiceLaunch(launch(nil)))
+        XCTAssertFalse(AppDelegate.isServiceLaunch(nil))
+    }
 }

@@ -33,6 +33,9 @@ enum ImageTask: CaseIterable, Identifiable {
         }
     }
 
+    /// Kurzform für die Toolbar; der volle Name steht im Hinweis und im Menü.
+    var shortTitle: String { self == .both ? loc("Beides", "Both") : title }
+
     var symbol: String {
         switch self {
         case .crop: "crop"

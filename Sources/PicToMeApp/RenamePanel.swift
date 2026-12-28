@@ -83,7 +83,7 @@ struct RenamePanel: View {
             .fixedSize()
             .help(loc("Stellen der Nummer", "Digits of the number"))
             Picker(loc("Datumsformat", "Date format"), selection: $settings.rules.dateFormat) {
-                ForEach(dateFormats, id: \.self) { Text(verbatim: Self.example($0)).tag($0) }
+                ForEach(Self.dateFormats(with: settings.rules.dateFormat), id: \.self) { Text(verbatim: Self.example($0)).tag($0) }
             }
             .labelsHidden()
             .fixedSize()
@@ -148,12 +148,12 @@ struct RenamePanel: View {
     }
 
     /// Enthält immer auch das gewählte Format, etwa aus einer älteren Vorlage.
-    private var dateFormats: [String] {
+    static func dateFormats(with current: String) -> [String] {
         let known = ["yyyy-MM-dd", "yyyyMMdd", "yyyy-MM", "yyyy", "dd.MM.yyyy", "yyyy-MM-dd_HH-mm", "yyyy-MM-dd_HH-mm-ss"]
-        return known.contains(settings.rules.dateFormat) ? known : known + [settings.rules.dateFormat]
+        return known.contains(current) ? known : known + [current]
     }
 
-    private static func example(_ format: String) -> String {
+    static func example(_ format: String) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = format
@@ -162,7 +162,7 @@ struct RenamePanel: View {
     }
 }
 
-private extension RenamePlaceholder {
+extension RenamePlaceholder {
     var explanation: String {
         switch self {
         case .name: loc("Bisheriger Name", "Current name")
