@@ -8,69 +8,94 @@ struct SettingsView: View {
     @Bindable var shell: ToMeShellState
 
     var body: some View {
-        Form {
-            Section(loc("Allgemein", "General")) {
-                Picker(loc("Sprache der App:", "App language:"), selection: Binding(get: { model.language },
-                                                                                  set: { model.language = $0 })) {
-                    Text(loc("Wie das System", "Same as system")).tag(AppLanguage?.none)
-                    ForEach(AppLanguage.allCases, id: \.self) { Text(verbatim: $0.displayName).tag(Optional($0)) }
-                }
-                Text(loc("Fenster wechseln sofort, die Menüleiste nach einem Neustart der App.",
-                         "Windows change right away, the menu bar after you restart the app."))
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                Toggle(loc("Neues Design (Vorschau)", "New design (preview)"), isOn: $shell.usesNewDesign)
-            }
-            Section(loc("Format", "Format")) {
-                FormatPicker(settings: settings)
-                if settings.options.format.supportsQuality {
-                    LabeledContent(loc("Qualität:", "Quality:")) { QualitySlider(settings: settings) }
-                }
-                Toggle(loc("Metadaten entfernen (EXIF, GPS)", "Remove metadata (EXIF, GPS)"),
-                       isOn: $settings.options.removesMetadata)
-                Toggle(loc("Farben in sRGB umwandeln", "Convert colors to sRGB"),
-                       isOn: $settings.options.convertsToSRGB)
-            }
-            Section {
-                Toggle(loc("Zusatz beim Skalieren", "Suffix when resizing"), isOn: $settings.naming.usesResizedSuffix)
-                if settings.naming.usesResizedSuffix {
-                    TextField(loc("Text:", "Text:"), text: $settings.naming.resizedSuffix)
-                }
-                Toggle(loc("Zusatz beim Zuschneiden", "Suffix when cropping"), isOn: $settings.naming.usesCroppedSuffix)
-                if settings.naming.usesCroppedSuffix {
-                    TextField(loc("Text:", "Text:"), text: $settings.naming.croppedSuffix)
-                }
-            } header: {
-                Text(loc("Dateiname", "File name"))
-            } footer: {
-                Text(nameHint)
-                    .foregroundStyle(.secondary)
-            }
-            Section(loc("Speicherort", "Save location")) {
-                Picker(loc("Kopien speichern:", "Save copies:"), selection: $settings.location) {
-                    Text(loc("Neben dem Original", "Next to the original")).tag(SaveLocation.besideOriginal)
-                    Text(loc("In einem festen Ordner", "In a fixed folder")).tag(SaveLocation.fixedFolder)
-                }
-                LabeledContent(loc("Fester Ordner:", "Fixed folder:")) {
-                    HStack {
-                        Text(verbatim: settings.fixedFolder?.lastPathComponent
-                             ?? loc("Nicht gewählt", "Not chosen"))
-                            .foregroundStyle(.secondary)
-                            .help(settings.fixedFolder?.path ?? "")
-                        Button(loc("Wählen …", "Choose…")) { model.saver.chooseFixedFolder() }
-                    }
-                }
-                Text(loc("Eingefügte Bilder landen immer im festen Ordner.",
-                         "Pasted images are always saved in the fixed folder."))
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
+        Group {
+            if shell.usesNewDesign { tabs } else { form { general; saving } }
         }
         // Beim Wechsel der Sprache alles neu aufbauen.
         .id(model.language)
-        .formStyle(.grouped)
-        .frame(width: 480)
-        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var tabs: some View {
+        TabView {
+            form { general }.tabItem { Label(loc("Allgemein", "General"), systemImage: "gearshape") }
+            form { saving }.tabItem { Label(loc("Speichern", "Saving"), systemImage: "square.and.arrow.down") }
+        }
+    }
+
+    private func form(@ViewBuilder _ content: () -> some View) -> some View {
+        Form(content: content)
+            .formStyle(.grouped)
+            .frame(width: 480)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Im neuen Design mit dem Wortlaut, den alle to-me-Apps verwenden.
+    private var systemLanguage: String {
+        shell.usesNewDesign ? loc("Wie System (Standard)", "Same as system (default)")
+                            : loc("Wie das System", "Same as system")
+    }
+
+    private var general: some View {
+        // Im Reiter steht der Name schon oben.
+        Section(shell.usesNewDesign ? "" : loc("Allgemein", "General")) {
+            Picker(loc("Sprache der App:", "App language:"), selection: Binding(get: { model.language },
+                                                                              set: { model.language = $0 })) {
+                Text(systemLanguage).tag(AppLanguage?.none)
+                ForEach(AppLanguage.allCases, id: \.self) { Text(verbatim: $0.displayName).tag(Optional($0)) }
+            }
+            Text(loc("Fenster wechseln sofort, die Menüleiste nach einem Neustart der App.",
+                     "Windows change right away, the menu bar after you restart the app."))
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            Toggle(loc("Neues Design (Vorschau)", "New design (preview)"), isOn: $shell.usesNewDesign)
+        }
+    }
+
+    @ViewBuilder private var saving: some View {
+        Section(loc("Format", "Format")) {
+            FormatPicker(settings: settings)
+            if settings.options.format.supportsQuality {
+                LabeledContent(loc("Qualität:", "Quality:")) { QualitySlider(settings: settings) }
+            }
+            Toggle(loc("Metadaten entfernen (EXIF, GPS)", "Remove metadata (EXIF, GPS)"),
+                   isOn: $settings.options.removesMetadata)
+            Toggle(loc("Farben in sRGB umwandeln", "Convert colors to sRGB"),
+                   isOn: $settings.options.convertsToSRGB)
+        }
+        Section {
+            Toggle(loc("Zusatz beim Skalieren", "Suffix when resizing"), isOn: $settings.naming.usesResizedSuffix)
+            if settings.naming.usesResizedSuffix {
+                TextField(loc("Text:", "Text:"), text: $settings.naming.resizedSuffix)
+            }
+            Toggle(loc("Zusatz beim Zuschneiden", "Suffix when cropping"), isOn: $settings.naming.usesCroppedSuffix)
+            if settings.naming.usesCroppedSuffix {
+                TextField(loc("Text:", "Text:"), text: $settings.naming.croppedSuffix)
+            }
+        } header: {
+            Text(loc("Dateiname", "File name"))
+        } footer: {
+            Text(nameHint)
+                .foregroundStyle(.secondary)
+        }
+        Section(loc("Speicherort", "Save location")) {
+            Picker(loc("Kopien speichern:", "Save copies:"), selection: $settings.location) {
+                Text(loc("Neben dem Original", "Next to the original")).tag(SaveLocation.besideOriginal)
+                Text(loc("In einem festen Ordner", "In a fixed folder")).tag(SaveLocation.fixedFolder)
+            }
+            LabeledContent(loc("Fester Ordner:", "Fixed folder:")) {
+                HStack {
+                    Text(verbatim: settings.fixedFolder?.lastPathComponent
+                         ?? loc("Nicht gewählt", "Not chosen"))
+                        .foregroundStyle(.secondary)
+                        .help(settings.fixedFolder?.path ?? "")
+                    Button(loc("Wählen …", "Choose…")) { model.saver.chooseFixedFolder() }
+                }
+            }
+            Text(loc("Eingefügte Bilder landen immer im festen Ordner.",
+                     "Pasted images are always saved in the fixed folder."))
+                .font(.callout)
+                .foregroundStyle(.secondary)
+        }
     }
 
     private var nameHint: String {

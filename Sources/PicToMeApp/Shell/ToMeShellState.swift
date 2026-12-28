@@ -16,6 +16,9 @@ final class ToMeShellState {
     }
 
     let recents: ToMeRecents
+    /// Unter dieser Kennung merkt sich macOS die angepasste Toolbar. Je Prozess darf es nur ein Fenster damit geben,
+    /// sonst gleicht macOS die Toolbars ab und stürzt dabei ab. Tests öffnen viele und vergeben je eine eigene.
+    var toolbarID = "main"
     /// Gilt nur für das geöffnete Bild und wird nicht gemerkt.
     let zoom = ToMeZoom()
     private let defaults: UserDefaults

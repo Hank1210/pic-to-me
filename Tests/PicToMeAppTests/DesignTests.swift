@@ -54,7 +54,7 @@ final class DesignTests: XCTestCase {
                 model.language = language
                 if hasImage { await model.open(try example()) }
                 for (name, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
-                    let picture = try render(DesignView(model: model, shell: ToMeShellState(defaults: defaults)), appearance)
+                    let picture = try render(DesignView(model: model, shell: makeShell()), appearance)
                     let file = "\(language.rawValue)-\(name)-\(hasImage ? "image" : "empty")"
                     try save(picture, file)
                     XCTAssertEqual(picture.size, ToMeTokens.defaultWindow, file)
@@ -74,7 +74,7 @@ final class DesignTests: XCTestCase {
             model.language = language
             await model.open([file])
             for showsInspector in [false, true] {
-                let shell = ToMeShellState(defaults: defaults)
+                let shell = makeShell()
                 shell.showsInspector = showsInspector
                 shell.showsSidebar = true
                 let name = "\(language.rawValue)-smallest-\(showsInspector ? "inspector" : "plain")"
@@ -96,10 +96,9 @@ final class DesignTests: XCTestCase {
     func testTaskSwitchFollowsTheModel() async throws {
         let model = ImageModel(defaults: defaults)
         await model.open(try example())
-        let view = DesignView(model: model, shell: ToMeShellState(defaults: defaults))
         for (task, index) in [(ImageTask.crop, 0), (.resize, 1)] {
             await model.use(task)
-            let picture = try render(view, .aqua) { window in
+            let picture = try render(DesignView(model: model, shell: makeShell()), .aqua) { window in
                 let control = try XCTUnwrap(Self.segments(in: window.contentView?.superview))
                 XCTAssertEqual(control.selectedSegment, index)
                 XCTAssertEqual((0..<4).map { control.isEnabled(forSegment: $0) }, [true, true, false, false])
@@ -124,7 +123,7 @@ final class DesignTests: XCTestCase {
                 await model.batch?.loadPreviews()
                 model.batch?.rename.rules.pattern = loc("strand-{datum}-{nr}", "beach-{date}-{nr}")
                 for (name, size) in [("list", ToMeTokens.defaultWindow), ("smallest", ToMeTokens.minimumWindow)] {
-                    let shell = ToMeShellState(defaults: defaults)
+                    let shell = makeShell()
                     shell.showsSidebar = name == "smallest"
                     let file = "\(language.rawValue)-\(name)-\(task)"
                     let picture = try render(DesignView(model: model, shell: shell), .aqua, size) { window in
@@ -149,7 +148,7 @@ final class DesignTests: XCTestCase {
         var cleared = 0
         let recents = ToMeRecents(store: .init(load: { [files[1], files[0]] }, note: { noted.append($0.lastPathComponent) },
                                                clear: { cleared += 1 }))
-        let shell = ToMeShellState(defaults: defaults, recents: recents)
+        let shell = makeShell(recents: recents)
         let model = ImageModel(defaults: defaults, historyFile: folder.appendingPathComponent("verlauf.json"))
 
         await model.open([files[0]])
@@ -158,12 +157,70 @@ final class DesignTests: XCTestCase {
         XCTAssertEqual(recents.urls.map(\.lastPathComponent), ["a.png", "b.png"])
 
         await model.openBatch(files)
+        shell.toolbarID = UUID().uuidString
         _ = try render(DesignView(model: model, shell: shell), .aqua)
         XCTAssertEqual(noted, ["a.png"])
 
         recents.clear()
         XCTAssertEqual(cleared, 1)
         XCTAssertTrue(recents.urls.isEmpty)
+    }
+
+    /// Jedes Testfenster braucht eine eigene Toolbar-Kennung, siehe `toolbarID`.
+    private func makeShell(recents: ToMeRecents? = nil) -> ToMeShellState {
+        let shell = ToMeShellState(defaults: defaults, recents: recents)
+        shell.toolbarID = UUID().uuidString
+        return shell
+    }
+
+    /// Sprache, Aufgabe und Design wechseln im offenen Fenster; die Toolbar wird dabei neu aufgebaut.
+    func testSwitchingWhileTheWindowIsOpen() async throws {
+        let model = ImageModel(defaults: defaults)
+        await model.open(try example())
+        let shell = makeShell()
+        shell.usesNewDesign = true
+        _ = try render(MainView(model: model, shell: shell), .aqua) { window in
+            for step in 0..<3 {
+                for language in AppLanguage.allCases {
+                    model.language = language
+                    RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+                }
+                shell.usesNewDesign = false
+                RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+                shell.usesNewDesign = true
+                RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+                XCTAssertEqual(Self.segments(in: window.contentView?.superview)?.segmentCount, 4, "Runde \(step)")
+            }
+        }
+    }
+
+    /// Fest bleiben die Teile, an denen Kürzel hängen; alles andere lässt sich entfernen.
+    func testToolbarIsCustomizable() async throws {
+        let model = ImageModel(defaults: defaults)
+        await model.open(try example())
+        _ = try render(DesignView(model: model, shell: makeShell()), .aqua) { window in
+            let toolbar = try XCTUnwrap(window.toolbar)
+            XCTAssertTrue(toolbar.allowsUserCustomization)
+            let ids = toolbar.items.map(\.itemIdentifier.rawValue)
+            for id in ["startOver", "tasks", "rotateLeft", "rotateRight", "settings", "inspector", "main"] {
+                XCTAssertTrue(ids.contains { $0.hasSuffix(id) }, "\(id) fehlt in \(ids)")
+            }
+        }
+    }
+
+    /// Einstellungen: ein Formular in der bisherigen Oberfläche, Reiter im neuen Design.
+    func testRendersSettings() throws {
+        for language in AppLanguage.allCases {
+            for newDesign in [false, true] {
+                let model = ImageModel(defaults: defaults)
+                model.language = language
+                let shell = makeShell()
+                shell.usesNewDesign = newDesign
+                let view = SettingsView(model: model, settings: model.settings, shell: shell)
+                let picture = try render(view, .aqua, CGSize(width: 520, height: newDesign ? 640 : 860))
+                try save(picture, "\(language.rawValue)-settings-\(newDesign ? "new" : "old")")
+            }
+        }
     }
 
     func testZoomSteps() {
@@ -190,7 +247,7 @@ final class DesignTests: XCTestCase {
     func testZoomKeepsTheCenter() async throws {
         let model = ImageModel(defaults: defaults)
         await model.open(try example())
-        let shell = ToMeShellState(defaults: defaults)
+        let shell = makeShell()
         var corner = CGPoint.zero
         let picture = try render(DesignView(model: model, shell: shell), .aqua) { window in
             func settle() { RunLoop.main.run(until: Date().addingTimeInterval(0.3)) }

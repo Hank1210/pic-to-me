@@ -61,6 +61,7 @@ final class DropTests: XCTestCase {
         let model = ImageModel(defaults: defaults, historyFile: folder.appendingPathComponent("verlauf.json"))
         let shell = ToMeShellState(defaults: defaults)
         shell.usesNewDesign = newDesign
+        shell.toolbarID = UUID().uuidString
         await model.use(task)
         let window = NSWindow(contentRect: CGRect(origin: .zero, size: ToMeTokens.defaultWindow),
                               styleMask: [.titled, .resizable], backing: .buffered, defer: false)

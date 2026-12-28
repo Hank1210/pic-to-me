@@ -45,7 +45,7 @@ struct DesignView: View {
             }
         }
         .onDrop(of: ImageDrop.types, delegate: ImageDrop(model: model, isTargeted: $isDropTarget))
-        .toolbar { toolbar(plan) }
+        .toolbar(id: shell.toolbarID) { toolbar(plan) }
         .onAppear { shell.recents.reload() }
         .onChange(of: openedFile, initial: true) { if let openedFile { shell.recents.note(openedFile) } }
         // Ein anderes Bild oder ein übernommener Zuschnitt ist zuerst wieder ganz zu sehen.
@@ -113,39 +113,51 @@ struct DesignView: View {
                 .help(loc("Zuschnitt übernehmen (Enter)", "Apply the crop (Enter)"))
                 .disabled(!model.canCrop)
         }
+        .labelStyle(.iconOnly)
     }
 
-    private func icon(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Label(title, systemImage: symbol).labelStyle(.iconOnly) }.help(title)
+    /// In der Toolbar ist `title` auch die Beschriftung unter dem Symbol und im Anpassen-Fenster.
+    private func icon(_ title: String, _ symbol: String, help: String? = nil, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Label(title, systemImage: symbol) }.help(help ?? title)
     }
 
     // MARK: Toolbar
 
-    @ToolbarContentBuilder private func toolbar(_ plan: RenamePlan?) -> some ToolbarContent {
-        ToolbarItem(placement: .navigation) {
-            icon(loc("Bild oder Liste schließen und neu beginnen (⌘N); die Dateien bleiben unverändert",
-                     "Close the image or list and start over (⌘N); the files stay unchanged"), "xmark.circle") {
-                model.startOver()
-            }
-            .accessibilityLabel(loc("Neu beginnen", "Start Over"))
-            .disabled(!model.canStartOver)
+    /// Anpassbar über „Symbolleiste anpassen …“. Fest sind Aufgabenwahl und Hauptaktion: An ihr hängt ⌘↩.
+    @ToolbarContentBuilder private func toolbar(_ plan: RenamePlan?) -> some CustomizableToolbarContent {
+        // Beim Stapel gibt es nichts zu drehen; die Knöpfe bleiben gesperrt stehen, damit die Anordnung gleich bleibt.
+        let canRotate = model.image != nil && model.batch == nil
+        ToolbarItem(id: "startOver", placement: .navigation) {
+            icon(loc("Neu beginnen", "Start Over"), "xmark.circle",
+                 help: loc("Bild oder Liste schließen und neu beginnen (⌘N); die Dateien bleiben unverändert",
+                           "Close the image or list and start over (⌘N); the files stay unchanged")) { model.startOver() }
+                .disabled(!model.canStartOver)
         }
-        ToolbarItem(placement: .principal) { tasks }
-        if model.image != nil, model.batch == nil {
-            ToolbarItemGroup(placement: .automatic) {
-                icon(loc("Nach links drehen (⌘L)", "Rotate left (⌘L)"), "rotate.left") { model.rotate(.left) }
-                icon(loc("Nach rechts drehen (⌘R)", "Rotate right (⌘R)"), "rotate.right") { model.rotate(.right) }
-            }
+        ToolbarItem(id: "tasks", placement: .principal) { tasks }
+            .customizationBehavior(.disabled)
+        ToolbarItem(id: "rotateLeft", placement: .primaryAction) {
+            icon(loc("Nach links drehen", "Rotate Left"), "rotate.left",
+                 help: loc("Nach links drehen (⌘L)", "Rotate left (⌘L)")) { model.rotate(.left) }
+                .disabled(!canRotate)
         }
-        ToolbarItemGroup(placement: .primaryAction) {
+        ToolbarItem(id: "rotateRight", placement: .primaryAction) {
+            icon(loc("Nach rechts drehen", "Rotate Right"), "rotate.right",
+                 help: loc("Nach rechts drehen (⌘R)", "Rotate right (⌘R)")) { model.rotate(.right) }
+                .disabled(!canRotate)
+        }
+        ToolbarItem(id: "settings", placement: .primaryAction) {
             SettingsLink { Label(loc("Einstellungen", "Settings"), systemImage: "gearshape") }
                 .help(loc("Sprache, Format, Dateinamen und Speicherort (⌘,)",
                           "Language, format, file names and save location (⌘,)"))
-            icon(loc("Inspektor ein- oder ausblenden (⌥⌘I)", "Show or hide the inspector (⌥⌘I)"), "sidebar.trailing") {
+        }
+        ToolbarItem(id: "inspector", placement: .primaryAction) {
+            icon(loc("Inspektor", "Inspector"), "sidebar.trailing",
+                 help: loc("Inspektor ein- oder ausblenden (⌥⌘I)", "Show or hide the inspector (⌥⌘I)")) {
                 shell.showsInspector.toggle()
             }
         }
-        ToolbarItem(placement: .primaryAction) { mainAction(plan) }
+        ToolbarItem(id: "main", placement: .primaryAction) { mainAction(plan) }
+            .customizationBehavior(.disabled)
     }
 
     private var tasks: some View {
@@ -242,6 +254,10 @@ struct ShellCommands: View {
                     .disabled(shell.zoom.isFitting)
             }
             .disabled(model.image == nil || model.batch != nil)
+            Divider()
+            Button(loc("Symbolleiste anpassen …", "Customize Toolbar…")) {
+                NSApp.sendAction(#selector(NSWindow.runToolbarCustomizationPalette(_:)), to: nil, from: nil)
+            }
         }
     }
 }
