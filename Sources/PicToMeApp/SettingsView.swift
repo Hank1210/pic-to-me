@@ -6,6 +6,20 @@ struct SettingsView: View {
     let model: ImageModel
     @Bindable var settings: ExportSettings
     @Bindable var shell: ToMeShellState
+    @State var tab = Tab.general
+
+    enum Tab: CaseIterable {
+        case general, saving
+
+        /// Feste Höhe, in die alle Optionen in beiden Sprachen passen. Folgt sie dem Inhalt, behält das Fenster beim
+        /// Wechsel manchmal die Höhe des vorigen Reiters und schneidet ab.
+        var height: CGFloat {
+            switch self {
+            case .general: 180
+            case .saving: 650
+            }
+        }
+    }
 
     var body: some View {
         Group {
@@ -16,10 +30,14 @@ struct SettingsView: View {
     }
 
     private var tabs: some View {
-        TabView {
-            form { general }.tabItem { Label(loc("Allgemein", "General"), systemImage: "gearshape") }
-            form { saving }.tabItem { Label(loc("Speichern", "Saving"), systemImage: "square.and.arrow.down") }
+        TabView(selection: $tab) {
+            page(.general) { general }.tabItem { Label(loc("Allgemein", "General"), systemImage: "gearshape") }
+            page(.saving) { saving }.tabItem { Label(loc("Speichern", "Saving"), systemImage: "square.and.arrow.down") }
         }
+    }
+
+    private func page(_ tab: Tab, @ViewBuilder _ content: () -> some View) -> some View {
+        Form(content: content).formStyle(.grouped).frame(width: 480, height: tab.height).tag(tab)
     }
 
     private func form(@ViewBuilder _ content: () -> some View) -> some View {
@@ -87,6 +105,8 @@ struct SettingsView: View {
                     Text(verbatim: settings.fixedFolder?.lastPathComponent
                          ?? loc("Nicht gewählt", "Not chosen"))
                         .foregroundStyle(.secondary)
+                        .lineLimit(shell.usesNewDesign ? 1 : nil)
+                        .truncationMode(.middle)
                         .help(settings.fixedFolder?.path ?? "")
                     Button(loc("Wählen …", "Choose…")) { model.saver.chooseFixedFolder() }
                 }

@@ -4,6 +4,12 @@ All notable user-facing changes to Pic to me are documented here. The format fol
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version numbers follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- The settings window of the new design no longer keeps the height of the previous tab, which could cut off options.
+
 ## [1.2.0] - 2026-12-28
 
 ### Added

@@ -226,6 +226,32 @@ final class DesignTests: XCTestCase {
         }
     }
 
+    /// Die festen Höhen der Reiter reichen auch, wenn alle Optionen zu sehen sind.
+    func testSettingsTabsFitTheirHeight() throws {
+        for language in AppLanguage.allCases {
+            for usesSuffixes in [false, true] {
+                let model = ImageModel(defaults: defaults)
+                model.language = language
+                model.settings.options.format = .jpeg
+                model.settings.fixedFolder = URL(fileURLWithPath: "/tmp/Bearbeitete Bilder aus dem Urlaub am Meer im letzten Sommer")
+                model.settings.naming.usesResizedSuffix = usesSuffixes
+                model.settings.naming.usesCroppedSuffix = usesSuffixes
+                for tab in SettingsView.Tab.allCases {
+                    let name = "\(language.rawValue)-settings-\(tab)-\(usesSuffixes ? "suffixes" : "plain")"
+                    let view = SettingsView(model: model, settings: model.settings, shell: makeShell(), tab: tab)
+                    let picture = try render(view, .aqua, CGSize(width: 480, height: 720)) { window in
+                        let scroll = try XCTUnwrap(Self.scrollView(in: window.contentView), name)
+                        XCTAssertEqual(scroll.frame.height, tab.height, name)
+                        let content = try XCTUnwrap(scroll.documentView).frame.height
+                        XCTAssertGreaterThan(content, 100, name)
+                        XCTAssertLessThanOrEqual(content, tab.height, name)
+                    }
+                    try save(picture, name)
+                }
+            }
+        }
+    }
+
     /// Einstellungen: ein Formular in der bisherigen Oberfläche, Reiter im neuen Design.
     func testRendersSettings() throws {
         for language in AppLanguage.allCases {
@@ -371,6 +397,11 @@ final class DesignTests: XCTestCase {
         // Das Seitenverhältnis ist ebenfalls ein Segment-Schalter, hat aber sechs Segmente.
         if let control = view as? NSSegmentedControl, control.segmentCount == 4 { return control }
         return view.subviews.lazy.compactMap { segments(in: $0) }.first
+    }
+
+    private static func scrollView(in view: NSView?) -> NSScrollView? {
+        guard let view else { return nil }
+        return view as? NSScrollView ?? view.subviews.lazy.compactMap { scrollView(in: $0) }.first
     }
 
     private func save(_ picture: NSBitmapImageRep, _ name: String) throws {
