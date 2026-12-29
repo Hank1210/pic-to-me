@@ -6,9 +6,12 @@ All notable user-facing changes to Pic to me are documented here. The format fol
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-29
+
 ### Fixed
 
 - The settings window of the new design no longer keeps the height of the previous tab, which could cut off options.
+- In the settings of the new design, a long name of the fixed folder is shortened instead of wrapping onto several lines.
 
 ## [1.2.0] - 2026-12-28
 
