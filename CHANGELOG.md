@@ -6,6 +6,16 @@ All notable user-facing changes to Pic to me are documented here. The format fol
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-31
+
+### Changed
+
+- The start view of the new design shows the app icon, the name and the tagline, like the other to-me apps.
+
+### Added
+
+- `PRIVACY.md` describes what the app stores on your Mac.
+
 ## [1.2.1] - 2026-12-29
 
 ### Fixed

@@ -86,7 +86,8 @@ struct DesignView: View {
                 .background(Color(nsColor: .underPageBackgroundColor))
                 .transition(.opacity)
         } else {
-            ToMeEmptyState(symbol: "photo.on.rectangle.angled", text: model.task.dropText,
+            ToMeEmptyState(icon: NSApp.applicationIconImage, name: AppIdentity.name, claim: AppIdentity.claim,
+                           text: model.task.dropText,
                            buttonTitle: model.task == .crop ? loc("Bild wählen …", "Choose Image…")
                                                             : loc("Bilder wählen …", "Choose Images…")) {
                 model.showOpenPanel()

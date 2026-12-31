@@ -11,11 +11,11 @@ Requirements: a Mac with macOS 14 or later, with Apple silicon or Intel.
 
 1. From the same [GitHub release](https://github.com/Hank1210/pic-to-me/releases), download the zip file
    `Pic-to-me-<version>-Community-macOS.zip` and the `.sha256` file with the same name.
-2. Open Terminal, go to the download folder and check the archive, for example for 1.2.1:
+2. Open Terminal, go to the download folder and check the archive, for example for 1.2.2:
 
    ```sh
    cd ~/Downloads
-   shasum -a 256 -c Pic-to-me-1.2.1-Community-macOS.zip.sha256
+   shasum -a 256 -c Pic-to-me-1.2.2-Community-macOS.zip.sha256
    ```
 
 3. Terminal must report `OK`. Do not install the app if the check fails.
