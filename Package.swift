@@ -13,7 +13,7 @@ let package = Package(
     dependencies: [
         // Gemeinsames Fenster-Gerüst der to-me-Apps.
         // Lokal mitentwickeln: swift package edit to-me-kit --path ../to-me-kit
-        .package(url: "https://github.com/Hank1210/to-me-kit.git", from: "1.0.0"),
+        .package(url: "https://github.com/Hank1210/to-me-kit.git", from: "1.0.1"),
     ],
     targets: [
         // Die gesamte Bildlogik, testbar und ohne Oberfläche.
