@@ -1,6 +1,7 @@
 import ImageEngine
 import RenameEngine
 import SwiftUI
+import ToMeKit
 
 /// Rechte Spalte: alle Einstellungen der gewählten Aufgabe, in Abschnitten.
 struct DesignInspector: View {

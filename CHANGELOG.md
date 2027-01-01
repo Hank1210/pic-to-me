@@ -6,6 +6,16 @@ All notable user-facing changes to Pic to me are documented here. The format fol
 
 ## [Unreleased]
 
+### Changed
+
+- The floating bar for cropping is opaque and stands out more clearly from the canvas.
+- The window framework now comes from [ToMeKit](https://github.com/Hank1210/to-me-kit), the package shared by the to-me
+  apps.
+
+### Fixed
+
+- The sidebar and the inspector are no longer cut off when you make the window of the new design smaller.
+
 ## [1.2.2] - 2026-12-31
 
 ### Changed

@@ -1,6 +1,7 @@
 import AppKit
 import ImageEngine
 import SwiftUI
+import ToMeKit
 import XCTest
 @testable import PicToMeApp
 

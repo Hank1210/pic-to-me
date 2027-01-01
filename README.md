@@ -127,8 +127,9 @@ There is no automatic updater. New versions are published on GitHub Releases; ch
 
 ## Building from source
 
-The project is a Swift package without an Xcode project. It requires Xcode. The only third-party component,
-the encoder of libwebp, is included as source code; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The project is a Swift package without an Xcode project. It requires Xcode. The window framework comes from
+[ToMeKit](https://github.com/Hank1210/to-me-kit), the package shared by the to-me apps. The only third-party component, the
+encoder of libwebp, is included as source code; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ```sh
 swift test
