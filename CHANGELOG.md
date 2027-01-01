@@ -6,6 +6,8 @@ All notable user-facing changes to Pic to me are documented here. The format fol
 
 ## [Unreleased]
 
+## [1.2.3] - 2027-01-01
+
 ### Changed
 
 - The floating bar for cropping is opaque and stands out more clearly from the canvas.
