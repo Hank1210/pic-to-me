@@ -1,13 +1,13 @@
 {
-  "originHash" : "387746a6432ede797ed2aba8e04113bcac60d712c95f14dde30c470a0685c394",
+  "originHash" : "3ccdc46a9854be6d55d17b9bc197674ba64a8e63229bc2def757607902ed6f61",
   "pins" : [
     {
       "identity" : "to-me-kit",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Hank1210/to-me-kit.git",
       "state" : {
-        "revision" : "2bd666f6444fe5639270204ee8962adef71946da",
-        "version" : "1.0.1"
+        "revision" : "c90eb10c1e93df82f42b56b101b4631592a05ae4",
+        "version" : "1.1.0"
       }
     }
   ],

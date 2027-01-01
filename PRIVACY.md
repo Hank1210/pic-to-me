@@ -8,6 +8,9 @@ operated by the developers.
 The app does not connect to the internet. It runs in the macOS sandbox without permission to use the network. It does
 not check for updates and does not send crash reports.
 
+The "to-me Family" menu looks for the other to-me apps only on your Mac. If one is missing, "Learn More" opens its page on
+GitHub in your default browser, and only when you click it.
+
 ## Your images
 
 - **Only what you open.** The app can read only the images and folders you open in it. To save next to the original or

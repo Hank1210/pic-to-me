@@ -5,6 +5,7 @@ import ToMeKit
 @main
 struct PicToMeApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @State private var family = ToMeFamily()
 
     var body: some Scene {
         Window(AppIdentity.name, id: "main") {
@@ -18,6 +19,9 @@ struct PicToMeApp: App {
             CommandGroup(replacing: .sidebar) { ShellCommands(model: delegate.model, shell: delegate.shell) }
             CommandMenu(loc("Aufgabe", "Task")) { TaskCommands(model: delegate.model) }
             CommandMenu(loc("Bild", "Image")) { ImageCommands(model: delegate.model) }
+            CommandMenu(loc("to-me-Familie", "to-me Family")) {
+                ToMeFamilyMenu(family: family, learnMore: loc("Mehr erfahren", "Learn More"))
+            }
         }
 
         Settings {
